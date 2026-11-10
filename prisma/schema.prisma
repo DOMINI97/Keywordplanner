@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  name      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  projects  Project[]
+}
+
+model Project {
+  id          String               @id @default(cuid())
+  name        String
+  description String?
+  market      String               @default("US")
+  userId      String?
+  user        User?                @relation(fields: [userId], references: [id])
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  keywords    ProjectKeyword[]
+  jobs        KeywordResearchJob[]
+}
+
+model Keyword {
+  id        String           @id @default(cuid())
+  term      String
+  language  String           @default("en")
+  country   String           @default("US")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  metrics   KeywordMetric[]
+  projects  ProjectKeyword[]
+  trends    KeywordTrend[]
+  serp      SerpResult[]
+
+  @@unique([term, language, country])
+}
+
+model KeywordMetric {
+  id         String   @id @default(cuid())
+  keywordId  String
+  keyword    Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  source     String
+  metricKind String
+  value      Float?
+  textValue  String?
+  confidence String?
+  capturedAt DateTime @default(now())
+  raw        Json?
+}
+
+model ProjectKeyword {
+  id        String   @id @default(cuid())
+  projectId String
+  keywordId String
+  saved     Boolean  @default(false)
+  notes     String?
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  keyword   Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, keywordId])
+}
+
+model KeywordResearchJob {
+  id        String   @id @default(cuid())
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+  status    String   @default("queued")
+  query     String
+  market    String
+  provider  String?
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ApiUsage {
+  id        String   @id @default(cuid())
+  provider  String
+  endpoint  String
+  status    Int
+  cached    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SerpResult {
+  id         String   @id @default(cuid())
+  keywordId  String
+  keyword    Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  rank       Int
+  url        String
+  title      String
+  snippet    String?
+  source     String
+  capturedAt DateTime @default(now())
+}
+
+model KeywordTrend {
+  id        String   @id @default(cuid())
+  keywordId String
+  keyword   Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  period    DateTime
+  value     Float
+  source    String
+
+  @@unique([keywordId, period, source])
+}
+
+model SuggestionSnapshot {
+  id        String   @id @default(cuid())
+  provider  String
+  seed      String
+  language  String
+  country   String
+  modes     String   @default("")
+  terms     Json
+  fetchedAt DateTime @default(now())
+
+  @@unique([provider, seed, language, country, modes])
+}
