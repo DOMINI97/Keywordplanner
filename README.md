@@ -43,3 +43,12 @@ Provider-based architecture in `lib/providers/`:
 - `local_combinations` – deterministic long-tail modifiers generated locally, no network.
 
 The orchestrator (`lib/discovery.js`) normalizes terms, deduplicates case-insensitively, merges sources/kinds per term, caps results at 300, spaces outbound requests (150 ms), caches provider responses per `(provider, seed, language, country, modes)` in `SuggestionSnapshot` for 24 h, and logs every provider call in `ApiUsage`. Suggestions are never presented as confirmed Google searches.
+
+## Keyword metrics (Week 3)
+
+Provider-based metrics in `lib/providers/`:
+
+- `googleAds` – verified metrics via `KeywordPlanIdeas.generateKeywordHistoricalMetrics` (avg monthly searches, competition, competition index, low/high top-of-page bids, monthly volume history). OAuth2 refresh-token flow, developer-token headers, retry on 429/5xx, constant-ID mappings for all supported markets and languages (US 2840, GB 2826, PK 2586, CA 2124, AU 2036; en 1000, ur 1041, …). Never called until all five required env vars are set.
+- `trendsInterest` – free Google Trends interest (0–100 relative index) as an explicitly labelled third-party estimate, never search volume; stops politely on rate limits.
+
+`lib/metrics.js` persists everything in `KeywordMetric` (per metric kind, with `verified`/`third_party` source attribution and `capturedAt` freshness), enforces per-provider TTLs (Ads 7 days, Trends 24 h), 300 ms request spacing, 50-term batches, and case-insensitive normalization. `GET /api/metrics/status` reports the credential checklist (env vars only, never their values); `POST /api/metrics` returns per-term summaries where unavailable metrics are honestly `null`.
