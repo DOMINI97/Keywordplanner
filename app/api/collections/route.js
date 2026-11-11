@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { listCollections, createCollection, addKeywordsToCollection, removeKeywordsFromCollection, deleteCollection } from "@/lib/database";
+import { errorResponse } from "@/lib/http";
 
 export async function GET() {
   try {
@@ -30,6 +31,7 @@ export async function POST(request) {
     const collection = await createCollection({ name: body.name, description: body.description, keywordIds: body.keywordIds });
     return NextResponse.json({ ok: true, collection });
   } catch (error) {
-    return NextResponse.json({ error: error?.message || "Collection request failed." }, { status: 400 });
+    const { message, status } = errorResponse(error, "Collection request failed.");
+    return NextResponse.json({ error: message }, { status });
   }
 }

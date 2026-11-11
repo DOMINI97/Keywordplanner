@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSerpHistory } from "@/lib/serp";
+import { errorResponse } from "@/lib/http";
 
 export async function GET(request) {
   try {
@@ -10,6 +11,7 @@ export async function GET(request) {
     const history = await getSerpHistory({ term, country, language });
     return NextResponse.json(history);
   } catch (error) {
-    return NextResponse.json({ error: error?.message || "History lookup failed." }, { status: 400 });
+    const { message, status } = errorResponse(error, "History lookup failed.");
+    return NextResponse.json({ error: message }, { status });
   }
 }

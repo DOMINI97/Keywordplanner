@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { listKeywordDatabase, compareCountries } from "@/lib/database";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
+import { errorResponse } from "@/lib/http";
 
 export async function GET(request) {
+  const limit = checkRateLimit("database_search", RATE_LIMITS.database_search);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many database queries. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const { searchParams } = new URL(request.url);
     if (searchParams.get("compare")) {
@@ -17,6 +23,7 @@ export async function GET(request) {
     });
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: error?.message || "Database query failed." }, { status: 400 });
+    const { message, status } = errorResponse(error, "Database query failed.");
+    return NextResponse.json({ error: message }, { status });
   }
 }

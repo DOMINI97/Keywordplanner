@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { gscKeywordDiscovery, gscPositionHistory } from "@/lib/serp";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function POST(request) {
+  const limit = checkRateLimit("gsc", RATE_LIMITS.gsc);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many Search Console requests. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const action = body.action === "positions" ? "positions" : "discover";

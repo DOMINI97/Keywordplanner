@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createJob, listJobs, JOB_TYPES } from "@/lib/jobs";
+import { errorResponse } from "@/lib/http";
 
 export async function GET(request) {
   try {
@@ -27,6 +28,7 @@ export async function POST(request) {
       notice: "Job queued. Background research jobs are processed with provider-friendly spacing.",
     });
   } catch (error) {
-    return NextResponse.json({ error: error?.message || "Job creation failed." }, { status: 400 });
+    const { message, status } = errorResponse(error, "Job creation failed.");
+    return NextResponse.json({ error: message }, { status });
   }
 }

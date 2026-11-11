@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { runDiscovery } from "@/lib/discovery";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function POST(request) {
+  const limit = checkRateLimit("discovery", RATE_LIMITS.discovery);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many discovery requests. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const result = await runDiscovery({

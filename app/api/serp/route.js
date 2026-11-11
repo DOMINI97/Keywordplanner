@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { runSerpLookup } from "@/lib/serp";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function POST(request) {
+  const limit = checkRateLimit("serp_lookup", RATE_LIMITS.serp_lookup);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many SERP lookups. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const term = String(body.term || "").trim();

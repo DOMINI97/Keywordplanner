@@ -1,22 +1,70 @@
 # KeywordLab
 
-Local-first keyword research workspace. Week 1 stores projects and keywords in PostgreSQL and does not invent search volume.
+Local-first, zero-cost keyword research workspace (personal use). Next.js 15 + React 19 + PostgreSQL + Prisma. Search volume and SERP data are only ever shown from real, labelled sources — the app never invents metrics and never scrapes Google search results.
 
-## Run
+## Installation
 
-1. Copy `.env.example` to `.env`.
-2. Start PostgreSQL on port 5433 (`docker compose up -d`, or a local data directory such as `.pgdata` initialised with `initdb`).
+1. Requirements: Node.js 20+, PostgreSQL 14+.
+2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
 3. `npm install`
-4. `npx prisma migrate deploy`
-5. `npm run dev`
+4. `npx prisma migrate deploy` (applies all migrations; a fresh database needs nothing else)
+5. `npm run dev` → http://localhost:3000
 
-Search volume stays blank until an optional provider is configured. Google Ads is never called without credentials.
+## Environment configuration
+
+All provider credentials are optional; features degrade honestly when absent. Never commit credentials — set them in `.env` (or your shell), never in source files.
+
+| Variable | Provider | Purpose |
+|---|---|---|
+| `DATABASE_URL` | — | PostgreSQL connection (required) |
+| `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads | Verified search volume, competition, top-of-page bids, monthly volume history |
+| `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Google Ads | Optional manager account |
+| `GSC_CLIENT_ID`, `GSC_CLIENT_SECRET`, `GSC_REFRESH_TOKEN`, `GSC_SITE_URL` | Google Search Console | Queries/positions for your verified properties |
+| `SERP_EXTERNAL_ENDPOINT`, `SERP_EXTERNAL_API_KEY` | External SERP provider | Live full-SERP lookups (paid, your own subscription) |
+
+`GET /api/metrics/status` and `GET /api/serp/status` show the checklist (env var names only — values are never returned to the client).
+
+## Database setup
+
+PostgreSQL on the default configured host/port (project uses localhost:5433). Options: Docker Compose, or a local data directory (`initdb -D .pgdata && pg_ctl -D .pgdata -l .pgdata/postgresql.log -o "-p 5433" start`). The `keywordlab` role needs `CREATEDB` so `prisma migrate dev` can create its shadow database. All migrations live in `prisma/migrations/`; `npx prisma migrate dev --name <name>` creates new ones.
+
+## API provider setup
+
+- **Google Ads**: create an OAuth client + refresh token, enable the Google Ads API, and set the five required vars. Requests are batched (50 terms), TTL-cached 7 days, and spaced 300 ms.
+- **Google Trends**: free, no key. Interest (0–100 relative index) is cached 12 h via `ProviderCache` and never presented as search volume. Google rate limits may return 429 — failures are shown honestly.
+- **Google Search Console**: OAuth like Ads plus `GSC_SITE_URL` (`sc-domain:example.com` or `https://example.com/`). Works only for properties you verify.
+- **External SERP provider**: point `SERP_EXTERNAL_ENDPOINT` at any permitted HTTPS endpoint returning SerpAPI-style `organic_results`; lookups are rate-limited to one snapshot per keyword per 6 h unless forced.
+
+## Testing instructions
+
+- `npm test` – all suites: unit tests (pure logic) + database roundtrip tests (run when PostgreSQL is reachable) + API integration tests (run when the dev server is up on :3000, skipped otherwise).
+- `npm run test:integration` – database + integration suites only.
+- `npm run test:e2e` – HTTP-level end-to-end walk of every page and the main user flows against the running dev server.
+- `npm run lint`, `npm run build` – static checks and production build.
+
+## Troubleshooting
+
+- **"Cannot find module './NNN.js'" or sudden 500s after `npm install`/`npm run build`** – the `.next` cache is corrupted (usually a build ran while `next dev` was up). Stop the dev server, `rm -rf .next`, restart.
+- **React Client Manifest errors / transient 500s** – restart `next dev` after any `npm install`.
+- **`prisma migrate dev` fails with "permission denied to create database"** – grant the role: `ALTER ROLE keywordlab CREATEDB;`.
+- **Google Trends 429s** – expected occasionally; the UI shows the honest failure and cached data. Retry later.
+- **Everything shows "no data"** – providers are optional; check `Settings` → credential checklist, then queue refresh jobs from `/database`.
+
+## Known limitations
+
+- No authentication: the app is designed for local single-user use. Do not expose port 3000 to the internet without adding an auth layer.
+- No reports/exports yet (the `/reports` module is a stub; the Week 7 milestone was never specified).
+- SERP history and domain comparison depend on imported data or a configured external provider; there is deliberately no Google scraping.
+- Search Console position history only covers your own verified properties (Google does not expose competitors' data).
+- Rate limiting is in-memory per process (resets on server restart; fine for single-user local use).
 
 ## Scripts
 
 - `npm run dev` – start the development server on port 3000.
 - `npm run build` / `npm start` – production build and server.
-- `npm test` – Vitest unit tests (pure library logic, no database needed).
+- `npm test` – all Vitest suites (unit + database + API integration; database/integration tests skip automatically when their dependencies are down).
+- `npm run test:integration` – database + API integration suites only.
+- `npm run test:e2e` – HTTP-level end-to-end walk (requires `npm run dev` running).
 - `npm run lint` – ESLint (`next/core-web-vitals` rules, flat config).
 - `npm run db:migrate` / `npm run db:deploy` – Prisma migrations (dev / apply).
 

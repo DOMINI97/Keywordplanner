@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { keywordDetail } from "@/lib/database";
+import { errorResponse } from "@/lib/http";
 
 export async function GET(request) {
   try {
@@ -10,6 +11,7 @@ export async function GET(request) {
     const result = await keywordDetail({ term, country, language });
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: error?.message || "Detail lookup failed." }, { status: 400 });
+    const { message, status } = errorResponse(error, "Detail lookup failed.");
+    return NextResponse.json({ error: message }, { status });
   }
 }

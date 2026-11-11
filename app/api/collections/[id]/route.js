@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { collectionKeywords } from "@/lib/database";
+import { errorResponse } from "@/lib/http";
 
 export async function GET(request, { params }) {
   try {
@@ -7,6 +8,7 @@ export async function GET(request, { params }) {
     const result = await collectionKeywords(id);
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: error?.message || "Collection lookup failed." }, { status: 400 });
+    const { message, status } = errorResponse(error, "Collection lookup failed.");
+    return NextResponse.json({ error: message }, { status });
   }
 }

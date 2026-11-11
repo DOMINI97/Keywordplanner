@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+    "test:integration": "vitest run tests/integration.test.js tests/db.test.js",
+    "test:e2e": "node scripts/e2e.mjs",
     "lint": "eslint .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
