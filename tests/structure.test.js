@@ -16,6 +16,7 @@ describe("navigation", () => {
       "/clustering",
       "/serp",
       "/competitors",
+      "/database",
       "/projects",
       "/saved",
       "/reports",

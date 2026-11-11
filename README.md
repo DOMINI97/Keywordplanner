@@ -75,3 +75,16 @@ SERP snapshots are stored per keyword in `SerpResult` (rank, URL, title, snippet
 - **Historical cached data** – any snapshot older than the newest one is labelled historical.
 
 Orchestrator `lib/serp.js`: import parsing/validation, snapshot storage, snapshot diffing (`added` / `removed` / `moved` between the two newest snapshots), domain aggregation across all stored snapshots, and internal top-page analysis (rank 1–3: title/URL keyword coverage, title length). API: `POST /api/serp` (lookup), `POST /api/serp/import`, `GET /api/serp/history` (snapshots + changes), `POST /api/serp/analyze`, `GET /api/serp/status`, `GET /api/competitors` (domain comparison), `POST /api/competitors/gsc` (keyword discovery and position history). UI: `/serp` (status cards, lookup, import, history with change summary, top-page analysis) and `/competitors` (domain table, Search Console discovery, position history).
+
+## Trends and keyword database (Week 6)
+
+A reusable personal keyword intelligence database (`lib/database.js`, `lib/trends.js`, `lib/jobs.js`, `lib/cache.js`):
+
+- **Keyword database** – `/database` lists stored keywords with search/market filters (case-insensitive `contains`), volume/competition/interest summaries, collection and project membership, SERP snapshot counts, and trend-point counts. Keyword detail shows the full metric history (every `KeywordMetric` row with source + capturedAt), research/search history per term, and stored trend series. Country comparison (`GET /api/database?compare=term`) shows the same term across stored markets.
+- **Monthly metrics history** – Google Ads monthly volume history is persisted into `KeywordTrend` (`google_ads`, one row per month) alongside Trends interest series (`google_trends`) and Search Console positions (`gsc`).
+- **Trend visualization** – `/trends` renders per-source Recharts line charts only from stored `KeywordTrend` rows; Trends interest is always labelled a relative 0–100 index, never search volume. Refreshes go through the provider cache.
+- **Collections** – named keyword collections (`KeywordCollection` + `CollectionKeyword`): create, add/remove selected keywords, view contents, delete.
+- **Data freshness** – computed locally per metric kind against the same provider TTLs used to avoid repeat requests; UI chips show fresh / stale / no data. Nothing is refreshed silently.
+- **API result caching** – generic `ProviderCache` table (`lib/cache.js`): deterministic keys, TTL-based expiry, cache hits logged as `cached` in `ApiUsage`; Trends refreshes within 12 h never re-hit Google. Expired rows can be purged.
+- **Background research jobs** – `metrics_refresh` / `trends_refresh` jobs queue in `KeywordResearchJob` and are processed sequentially in-process with 300 ms spacing (no daemon, no scraping); failures keep their honest error message.
+- **Indexes** – migration `week6_keyword_database` adds `KeywordMetric(keywordId, metricKind)`, `KeywordMetric(source, capturedAt)`, `SerpResult(keywordId, capturedAt)`, `KeywordTrend(keywordId, period)`, `KeywordResearchJob(status, createdAt)` + `(query)`, `Keyword(apiUpdated)` and collection join indexes for efficient queries.

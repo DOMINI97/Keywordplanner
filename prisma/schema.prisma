@@ -40,8 +40,10 @@ model Keyword {
   projects  ProjectKeyword[]
   trends    KeywordTrend[]
   serp      SerpResult[]
+  collections CollectionKeyword[]
 
   @@unique([term, language, country])
+  @@index([updatedAt])
 }
 
 model KeywordMetric {
@@ -55,6 +57,9 @@ model KeywordMetric {
   confidence String?
   capturedAt DateTime @default(now())
   raw        Json?
+
+  @@index([keywordId, metricKind])
+  @@index([source, capturedAt])
 }
 
 model ProjectKeyword {
@@ -68,6 +73,7 @@ model ProjectKeyword {
   keyword   Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, keywordId])
+  @@index([keywordId])
 }
 
 model KeywordResearchJob {
@@ -81,6 +87,9 @@ model KeywordResearchJob {
   error     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([query])
 }
 
 model ApiUsage {
@@ -90,6 +99,41 @@ model ApiUsage {
   status    Int
   cached    Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ProviderCache {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  provider  String
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
+model KeywordCollection {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  keywords    CollectionKeyword[]
+}
+
+model CollectionKeyword {
+  id           String            @id @default(cuid())
+  collectionId String
+  collection   KeywordCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  keywordId    String
+  keyword      Keyword           @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  createdAt    DateTime          @default(now())
+
+  @@unique([collectionId, keywordId])
+  @@index([keywordId])
 }
 
 model SerpResult {
@@ -102,6 +146,8 @@ model SerpResult {
   snippet    String?
   source     String
   capturedAt DateTime @default(now())
+
+  @@index([keywordId, capturedAt])
 }
 
 model KeywordTrend {
@@ -113,6 +159,7 @@ model KeywordTrend {
   source    String
 
   @@unique([keywordId, period, source])
+  @@index([keywordId, period])
 }
 
 model SuggestionSnapshot {
