@@ -64,3 +64,14 @@ All intelligence is internally calculated and labelled `internal` in `KeywordMet
 - **Long-tail analysis** (`lib/intelligence/longtail.js`) – specificity scoring (token count, modifiers, clear intent) and a `lowerVolume` flag that is only set when real volume data exists.
 
 API: `POST /api/intelligence` (per-keyword analysis, persists intent/opportunity/difficulty as internal metrics) and `POST /api/intelligence/clusters` (four modes over stored keywords). UI: `/difficulty` and `/clustering`.
+
+## SERP and competitor research (Week 5)
+
+SERP snapshots are stored per keyword in `SerpResult` (rank, URL, title, snippet, source, capturedAt). Every import or live lookup creates a new snapshot, so history and change tracking are automatic. Provenance is always labelled via `labelSerpSource` (`lib/sources.js`):
+
+- **Live SERP data** – optional generic external provider (`lib/providers/serpExternal.js`, SerpAPI-style). Only runs when `SERP_EXTERNAL_ENDPOINT` + `SERP_EXTERNAL_API_KEY` are set; lookups are rate-limited to one snapshot per keyword per 6 h unless `force=true`. KeywordLab never scrapes Google search results and never bypasses search engine protections.
+- **Google Search Console** (`lib/providers/googleSearchConsole.js`) – official webmasters API with OAuth2: keyword discovery (queries/impressions/clicks/position, last 28 days, stored as verified `gsc_*` metrics) and daily position history for a query (stored as `KeywordTrend` rows). Works only for properties verified with Google; missing env vars: `GSC_CLIENT_ID`, `GSC_CLIENT_SECRET`, `GSC_REFRESH_TOKEN`, `GSC_SITE_URL`.
+- **User-supplied URLs** – paste ranking URLs (one per line, optional `1. <url> | Title` format) into the SERP Explorer; max 50 rows per snapshot, invalid lines are skipped and reported.
+- **Historical cached data** – any snapshot older than the newest one is labelled historical.
+
+Orchestrator `lib/serp.js`: import parsing/validation, snapshot storage, snapshot diffing (`added` / `removed` / `moved` between the two newest snapshots), domain aggregation across all stored snapshots, and internal top-page analysis (rank 1–3: title/URL keyword coverage, title length). API: `POST /api/serp` (lookup), `POST /api/serp/import`, `GET /api/serp/history` (snapshots + changes), `POST /api/serp/analyze`, `GET /api/serp/status`, `GET /api/competitors` (domain comparison), `POST /api/competitors/gsc` (keyword discovery and position history). UI: `/serp` (status cards, lookup, import, history with change summary, top-page analysis) and `/competitors` (domain table, Search Console discovery, position history).
