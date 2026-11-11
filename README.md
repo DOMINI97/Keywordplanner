@@ -52,3 +52,15 @@ Provider-based metrics in `lib/providers/`:
 - `trendsInterest` – free Google Trends interest (0–100 relative index) as an explicitly labelled third-party estimate, never search volume; stops politely on rate limits.
 
 `lib/metrics.js` persists everything in `KeywordMetric` (per metric kind, with `verified`/`third_party` source attribution and `capturedAt` freshness), enforces per-provider TTLs (Ads 7 days, Trends 24 h), 300 ms request spacing, 50-term batches, and case-insensitive normalization. `GET /api/metrics/status` reports the credential checklist (env vars only, never their values); `POST /api/metrics` returns per-term summaries where unavailable metrics are honestly `null`.
+
+## SEO intelligence engine (Week 4)
+
+All intelligence is internally calculated and labelled `internal` in `KeywordMetric`:
+
+- **Search intent** (`lib/intelligence/intent.js`) – transparent, rules-based classification into informational / navigational / commercial investigation / transactional, with confidence and the exact matched rules returned and persisted.
+- **Keyword difficulty** (`lib/intelligence/difficulty.js`) – 0–100 model from stored SERP composition (exact-phrase titles, top-position exact matches, snippet density, domain concentration). Backlink factors apply only when a real provider supplies them; without stored SERP results the model reports `insufficient_data` instead of a misleading score. With SERP data but no backlinks the score is labelled `limited` (SERP-only).
+- **Opportunity score** (`lib/intelligence/opportunity.js`) – configurable weighted blend (default volume 0.5, competition 0.3, intent 0.2) of log-scaled real search volume, inverted competition index/level, and intent class. Requires real volume data; otherwise `insufficient_data`. Every score ships with a plain-language explanation.
+- **Clustering** (`lib/intelligence/clustering.js`) – exact, phrase (stemmed token Jaccard ≥ 0.6 plus strict Fuse.js typo matching), topic (dominant shared token), and intent grouping via union–find. Unrelated topics can never chain into one cluster.
+- **Long-tail analysis** (`lib/intelligence/longtail.js`) – specificity scoring (token count, modifiers, clear intent) and a `lowerVolume` flag that is only set when real volume data exists.
+
+API: `POST /api/intelligence` (per-keyword analysis, persists intent/opportunity/difficulty as internal metrics) and `POST /api/intelligence/clusters` (four modes over stored keywords). UI: `/difficulty` and `/clustering`.
