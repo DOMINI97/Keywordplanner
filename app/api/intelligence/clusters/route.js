@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { clusterKeywords } from "@/lib/intelligence/clustering";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function POST(request) {
+  const limit = checkRateLimit("intelligence", RATE_LIMITS.intelligence);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many clustering requests. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const mode = ["exact", "phrase", "topic", "intent"].includes(body.mode) ? body.mode : "phrase";

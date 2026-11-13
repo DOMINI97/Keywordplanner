@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createJob, listJobs, JOB_TYPES } from "@/lib/jobs";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function GET(request) {
   try {
@@ -13,6 +14,10 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const limit = checkRateLimit("jobs_queue", RATE_LIMITS.jobs_queue);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many queued jobs. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const job = await createJob({

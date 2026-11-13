@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { aggregateDomains } from "@/lib/serp";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function GET(request) {
+  const limit = checkRateLimit("competitors_read", RATE_LIMITS.competitors_read);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many aggregation requests. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const limit = Math.min(Math.max(Number(searchParams.get("limit")) || 50, 1), 200);

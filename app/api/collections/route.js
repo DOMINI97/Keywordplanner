@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { listCollections, createCollection, addKeywordsToCollection, removeKeywordsFromCollection, deleteCollection } from "@/lib/database";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function GET() {
   try {
@@ -12,6 +13,10 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  const limit = checkRateLimit("collections_write", RATE_LIMITS.collections_write);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many collection changes. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const action = body.action || "create";

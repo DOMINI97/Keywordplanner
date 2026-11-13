@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, DataTable, Loading, PageHeader } from "@/components/ui";
+import { chunkTerms } from "@/lib/chunk";
 
 const INTENT_TONES = {
   transactional: "bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-100",
@@ -57,14 +58,16 @@ export default function DifficultyPage() {
       setResults([]);
       for (const [key, terms] of grouped) {
         const [country, language] = key.split("|");
-        const response = await fetch("/api/intelligence", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ terms, country, language }),
-        });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Analysis failed");
-        setResults((current) => [...(current || []), ...body.keywords]);
+        for (const chunk of chunkTerms(terms)) {
+          const response = await fetch("/api/intelligence", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ terms: chunk, country, language }),
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.error || "Analysis failed");
+          setResults((current) => [...(current || []), ...body.keywords]);
+        }
       }
       setMessage("Analysis complete. Intent is internal; difficulty and opportunity use stored data only.");
     } catch (err) {

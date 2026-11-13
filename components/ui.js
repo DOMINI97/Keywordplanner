@@ -94,13 +94,21 @@ export function Loading({ label = "Loading…" }) {
   return <p className="animate-pulse text-sm text-slate-500">{label}</p>;
 }
 
+// Accepts both column contracts: { key, label, render } (canonical) and
+// { header, cell } (legacy call sites in database/serp/competitors/trends).
 export function DataTable({ columns, rows, emptyMessage = "No records yet.", getRowKey }) {
+  const normalized = columns.map((column) => ({
+    ...column,
+    key: column.key ?? column.header,
+    label: column.label ?? column.header,
+    render: column.render ?? column.cell,
+  }));
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <table className="min-w-full text-left text-sm">
         <thead className="text-slate-500">
           <tr>
-            {columns.map((column) => (
+            {normalized.map((column) => (
               <th key={column.key} className="px-4 py-3 font-medium">
                 {column.label}
               </th>
@@ -110,14 +118,14 @@ export function DataTable({ columns, rows, emptyMessage = "No records yet.", get
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-6 text-slate-500">
+              <td colSpan={normalized.length} className="px-4 py-6 text-slate-500">
                 {emptyMessage}
               </td>
             </tr>
           ) : (
             rows.map((row, index) => (
               <tr key={getRowKey ? getRowKey(row, index) : index} className="border-t border-slate-100 dark:border-slate-800">
-                {columns.map((column) => (
+                {normalized.map((column) => (
                   <td key={column.key} className="px-4 py-3">
                     {column.render ? column.render(row) : row[column.key]}
                   </td>

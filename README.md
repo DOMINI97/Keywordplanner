@@ -50,6 +50,16 @@ PostgreSQL on the default configured host/port (project uses localhost:5433). Op
 - **Google Trends 429s** – expected occasionally; the UI shows the honest failure and cached data. Retry later.
 - **Everything shows "no data"** – providers are optional; check `Settings` → credential checklist, then queue refresh jobs from `/database`.
 
+## Security model
+
+- **Row Level Security**: enabled **and forced** on every application table (migration `20261113000000_enable_rls`). The app connects as the `keywordlab` role, which holds a single full-access policy (`keywordlab_app_access`); any other role gets zero rows. Superusers bypass RLS by PostgreSQL design.
+- **Rate limiting**: every state-changing and provider-facing endpoint is rate limited (see `RATE_LIMITS` in `lib/rateLimit.js`); responses are 429 with `Retry-After`. A dev-only `POST /api/dev/rate-limit-reset` clears windows (404 in production).
+- **Safe errors**: user-facing validation messages pass through as 400; Prisma/internal errors are masked as generic 503 messages (`lib/http.js`) so database internals never reach the client.
+- **Secrets**: `.env` is gitignored; status endpoints return env var **names** only, never values; no `NEXT_PUBLIC_*` secrets exist; nothing reads credentials outside `lib/providers/*` and `lib/{metrics,serp,jobs,trends,database}.js`.
+- **Optional access gate**: no authentication by design (single-user local app). If you expose the app beyond localhost, set `APP_ACCESS_TOKEN` — `middleware.js` then requires the `x-app-token` header on every mutating API request (401 otherwise; reads stay open).
+- **Destructive operations**: updates/deletes verify existence first and fail with clear messages ("Collection not found.", …); with the token gate enabled they are additionally protected from unauthorized mutation.
+- **Ownership note**: because there is no authentication, per-user row ownership cannot be enforced — all stored data belongs to the single local operator. Add real auth before any multi-user deployment.
+
 ## Known limitations
 
 - No authentication: the app is designed for local single-user use. Do not expose port 3000 to the internet without adding an auth layer.

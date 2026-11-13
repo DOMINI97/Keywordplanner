@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { MARKETS } from "@/lib/markets";
+import { chunkTerms } from "@/lib/chunk";
 import { Alert, Button, DataTable, Loading, PageHeader, SelectField, TextField } from "@/components/ui";
 
 const marketOptions = MARKETS.map((market) => ({ value: market.code, label: market.label }));
@@ -104,14 +105,16 @@ export default function ExplorerPage() {
       const outcomes = [];
       for (const [key, terms] of groups.entries()) {
         const [groupCountry, groupLanguage] = key.split("|");
-        const response = await fetch("/api/metrics", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ terms, country: groupCountry, language: groupLanguage }),
-        });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Could not fetch metrics");
-        outcomes.push(...body.providers.map((provider) => `${provider.id}: ${provider.status}${provider.error ? ` (${provider.error})` : ""}`));
+        for (const chunk of chunkTerms(terms)) {
+          const response = await fetch("/api/metrics", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ terms: chunk, country: groupCountry, language: groupLanguage }),
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.error || "Could not fetch metrics");
+          outcomes.push(...body.providers.map((provider) => `${provider.id}: ${provider.status}${provider.error ? ` (${provider.error})` : ""}`));
+        }
       }
       setMessage(`Metrics run finished — ${outcomes.join(" · ")}`);
       await load();

@@ -3,10 +3,15 @@ import { prisma } from "@/lib/db";
 import { createKeywordRecord } from "@/lib/keywords";
 import { isKnownMarket } from "@/lib/markets";
 import { isKnownLanguage } from "@/lib/languages";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 const MAX_BULK_SAVE = 100;
 
 export async function POST(request) {
+  const limit = checkRateLimit("bulk_save", RATE_LIMITS.bulk_save);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many bulk saves. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
   try {
     const body = await request.json();
     const terms = Array.isArray(body.terms) ? body.terms : [];

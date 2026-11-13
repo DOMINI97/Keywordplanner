@@ -86,6 +86,40 @@ describe("database: collections", () => {
   );
 });
 
+describe("database: row level security", () => {
+  it(
+    "has RLS enabled and forced on every application table",
+    guard(async () => {
+      const unprotected = await prisma.$queryRaw`
+        SELECT t.tablename
+        FROM pg_tables t
+        JOIN pg_class c ON c.relname = t.tablename
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE t.schemaname = 'public'
+          AND t.tablename NOT LIKE '_prisma%'
+          AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+      `;
+      expect(unprotected).toEqual([]);
+    }),
+  );
+
+  it(
+    "the application role has its own access policy on every table",
+    guard(async () => {
+      const tables = await prisma.$queryRaw`
+        SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '_prisma%'
+      `;
+      for (const { tablename } of tables) {
+        const policies = await prisma.$queryRaw`
+          SELECT 1 FROM pg_policies
+          WHERE schemaname = 'public' AND tablename = ${tablename} AND policyname = 'keywordlab_app_access'
+        `;
+        expect(policies, tablename).toHaveLength(1);
+      }
+    }),
+  );
+});
+
 describe("database: cascade deletes", () => {
   it(
     "removes child rows when a keyword is deleted but keeps keywords independent of projects",

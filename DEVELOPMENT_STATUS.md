@@ -26,7 +26,8 @@ Budget: PKR 0 spent. No paid services configured.
 - **86 tests passing** (72 unit / logic + 5 database roundtrip + 9 API integration) + 31-check HTTP e2e walk (`npm run test:e2e`). Lint clean, production build compiles.
 - 24 API routes, 13 UI modules in the sidebar, 6 migrations applied.
 - All metrics carry provenance (`verified` / `third_party` / `internal` / `sample` + provider label) and `capturedAt` timestamps; freshness indicators are computed locally from provider TTLs.
-- Rate limiting on expensive endpoints (in-memory, dev-only reset endpoint), Prisma parameterized queries everywhere, credentials never exposed to the client.
+- Rate limiting on every mutating and provider-facing endpoint (in-memory, dev-only reset endpoint), Prisma parameterized queries everywhere, credentials never exposed to the client.
+- Post-Week-8 hardening pass (uncommitted): RLS enabled **and forced** on every application table (migration `20261113000000_enable_rls`, policy `keywordlab_app_access` for the `keywordlab` role), optional `APP_ACCESS_TOKEN` gate in `middleware.js` for mutating API requests, safe error masking hardened (JSON parse errors no longer leak), security unit tests + RLS integration tests added — 94 tests passing.
 
 ## Known bugs
 
