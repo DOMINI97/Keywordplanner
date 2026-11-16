@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { MARKETS } from "@/lib/markets";
 import { LANGUAGES } from "@/lib/languages";
-import { Alert, Button, Card, DataTable, Loading, PageHeader, SelectField, TextField } from "@/components/ui";
+import { Alert, Button, Card, DataTable, Loading, PageHeader, SelectField } from "@/components/ui";
 
 const marketOptions = MARKETS.map((market) => ({ value: market.code, label: market.label }));
 const languageOptions = LANGUAGES.map((language) => ({ value: language.code, label: language.label }));
@@ -27,7 +27,7 @@ const STATUS_TONES = {
 };
 
 export default function SuggestionsPage() {
-  const [seed, setSeed] = useState("");
+  const [seedText, setSeedText] = useState("");
   const [country, setCountry] = useState("PK");
   const [language, setLanguage] = useState("en");
   const [modes, setModes] = useState(["related", "questions"]);
@@ -65,13 +65,13 @@ export default function SuggestionsPage() {
       const response = await fetch("/api/discovery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seed, country, language, modes, providers }),
+        body: JSON.stringify({ seeds: seedText, country, language, modes, providers }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Discovery failed");
       setResult(body);
       if (body.suggestions.length === 0) {
-        setMessage("No suggestions were returned for this seed.");
+        setMessage("No suggestions were returned for these seeds.");
       }
     } catch (err) {
       setError(err.message);
@@ -127,7 +127,17 @@ export default function SuggestionsPage() {
       />
       <form onSubmit={runDiscovery} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="grid gap-3 sm:grid-cols-[1fr_150px_150px_auto]">
-          <TextField label="Seed keyword" value={seed} onChange={(event) => setSeed(event.target.value)} required placeholder="e.g. running shoes" />
+          <label className="text-sm">
+            Seed keywords (one per line, up to 10)
+            <textarea
+              value={seedText}
+              onChange={(event) => setSeedText(event.target.value)}
+              required
+              rows={2}
+              placeholder={"e.g. running shoes\nhiking boots"}
+              className="mt-1 w-full rounded-md border border-slate-300 bg-transparent px-3 py-2 dark:border-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+            />
+          </label>
           <SelectField label="Country" value={country} onChange={(event) => setCountry(event.target.value)} options={marketOptions} />
           <SelectField label="Language" value={language} onChange={(event) => setLanguage(event.target.value)} options={languageOptions} />
           <Button type="submit" className="self-end" disabled={running}>Find suggestions</Button>
@@ -155,7 +165,7 @@ export default function SuggestionsPage() {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {result.providers.map((provider) => (
               <span key={provider.id} className={`rounded-full px-2 py-1 ${STATUS_TONES[provider.status]}`}>
-                {provider.label}: {provider.status}
+                {provider.label}: {provider.summary || provider.status}
                 {provider.error ? ` (${provider.error})` : ""} · {provider.count} raw
               </span>
             ))}
@@ -180,7 +190,9 @@ export default function SuggestionsPage() {
           </div>
           <Card>
             <div className="flex items-center justify-between pb-2">
-              <h2 className="text-sm font-medium">{result.suggestions.length} suggestions for “{result.seed}”</h2>
+              <h2 className="text-sm font-medium">
+                {result.suggestions.length} suggestions for {result.seeds.length > 1 ? `${result.seeds.length} seeds` : `“${result.seed}”`}
+              </h2>
               <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 <input type="checkbox" checked={selected.size > 0 && selected.size === result.suggestions.length} onChange={toggleAll} className="h-4 w-4" />
                 Select all
@@ -202,6 +214,17 @@ export default function SuggestionsPage() {
                   ),
                 },
                 { key: "term", label: "Keyword" },
+                ...(result.seeds.length > 1
+                  ? [
+                      {
+                        key: "seeds",
+                        label: "From seeds",
+                        render: (row) => (
+                          <span className="text-xs text-slate-500">{(row.seeds || []).join(", ")}</span>
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   key: "sources",
                   label: "Sources",

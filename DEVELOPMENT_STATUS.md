@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS
 
-Last updated: end of Week 8 (final milestone).
+Last updated: Phase 2 pass complete (post-Week-8 hardening + personal research workflow).
 
 ## Project
 
@@ -23,11 +23,14 @@ Budget: PKR 0 spent. No paid services configured.
 
 ## Current state
 
-- **86 tests passing** (72 unit / logic + 5 database roundtrip + 9 API integration) + 31-check HTTP e2e walk (`npm run test:e2e`). Lint clean, production build compiles.
+- **97 tests passing** (81 unit / logic / database roundtrip with the dev server down, all 97 with `npm run dev` up for the 9 API integration tests) + 31-check HTTP e2e walk (`npm run test:e2e`). Lint clean, production build compiles.
 - 24 API routes, 13 UI modules in the sidebar, 6 migrations applied.
 - All metrics carry provenance (`verified` / `third_party` / `internal` / `sample` + provider label) and `capturedAt` timestamps; freshness indicators are computed locally from provider TTLs.
 - Rate limiting on every mutating and provider-facing endpoint (in-memory, dev-only reset endpoint), Prisma parameterized queries everywhere, credentials never exposed to the client.
-- Post-Week-8 hardening pass (uncommitted): RLS enabled **and forced** on every application table (migration `20261113000000_enable_rls`, policy `keywordlab_app_access` for the `keywordlab` role), optional `APP_ACCESS_TOKEN` gate in `middleware.js` for mutating API requests, safe error masking hardened (JSON parse errors no longer leak), security unit tests + RLS integration tests added — 94 tests passing.
+- Post-Week-8 hardening pass (uncommitted): RLS enabled **and forced** on every application table (migration `20261113000000_enable_rls`, policy `keywordlab_app_access` for the `keywordlab` role), optional `APP_ACCESS_TOKEN` gate in `middleware.js` for mutating API requests, safe error masking hardened (JSON parse errors no longer leak), security unit tests + RLS integration tests added — 97 tests passing (verified 2026-11-14: tests, lint, and build all green).
+- Phase 2 pass (2026-11-14, verified): multi-seed bulk discovery (up to 10 seeds, cross-seed dedup + attribution), CSV/JSON export (`/api/export`, scopes database/collection/project, real `/reports` page), real `/saved` page with bulk "remove from project", bulk keyword deletion (`DELETE /api/keywords`) with selection UI, client-side filter + sortable columns in `/explorer`, `summaryForRows` object-shape bug fixed. 116 tests (13 integration), e2e walk 31/31, lint clean, build compiles. Audit + plan in `docs/PHASE2_AUDIT.md`.
+- Phase 2 volume estimation (2026-11-14, verified): documented low-confidence calibration from stored Google Trends interest to wide monthly-search ranges (`lib/estimate.js`); surfaced in `/database`, `/explorer`, keyword detail, exports, and the opportunity engine (`estimated` state, midpoint scoring, explicit non-verified labelling); persisted as internal `volume_estimate` metrics with full provenance. 129 tests, e2e 31/31, lint clean, build compiles.
+- Docker is no longer installed on this machine; the 5433 database now runs as a dedicated local PostgreSQL 14 instance (data dir `~/Library/Application Support/KeywordLab/pgdata`, log alongside it). Start with `pg_ctl -D "$HOME/Library/Application Support/KeywordLab/pgdata" -l "$HOME/Library/Application Support/KeywordLab/postgres.log" -o "-p 5433" start`, then `npx prisma migrate deploy` if the data dir was recreated. `docker-compose.yml` remains valid if Docker returns.
 
 ## Known bugs
 
@@ -36,7 +39,8 @@ Budget: PKR 0 spent. No paid services configured.
 
 ## Unfinished functionality
 
-- **Week 7 milestone was never specified** — `/reports` (Reports and Exports) and `/saved` (Saved Keywords) remain stub pages from Week 1. No export functionality exists, so "export correctness" testing could not be performed.
+- Research notes and keyword tagging remain unimplemented (`ProjectKeyword.notes` is unused); the task allows these as workspace features.
+- The volume estimation model exists but is intentionally coarse (very-low-confidence wide bands from Trends interest only). Refinements — e.g. long-tail specificity adjustments or per-market calibration — are possible but must keep the documented, non-fabricated approach.
 - Google Ads, Search Console, and external SERP providers are untested against live endpoints (no credentials configured); their request/parsing logic is unit-tested with documented response shapes.
 - Authentication is intentionally absent (single-user local deployment).
 
@@ -49,6 +53,5 @@ Budget: PKR 0 spent. No paid services configured.
 
 ## Recommended next tasks
 
-1. Provide the Week 7 spec (Reports and Exports) if desired; implement CSV/JSON export and test export correctness.
-2. Add real provider credentials and live-test Ads/GSC flows end to end.
-3. Optional: Playwright browser e2e as a heavier alternative to the HTTP-level walk.
+1. Add research notes and keyword tagging (the `ProjectKeyword.notes` field already exists).
+2. Add real provider credentials and live-test Ads/GSC flows end to end (verified volume then replaces the estimate automatically).

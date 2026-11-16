@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createKeywordRecord, listKeywords } from "@/lib/keywords";
+import { createKeywordRecord, deleteKeywords, listKeywords } from "@/lib/keywords";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function GET(request) {
@@ -30,6 +30,22 @@ export async function POST(request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not save keyword.";
     const status = message.startsWith("Enter") || message.startsWith("Choose") ? 400 : 503;
+    return NextResponse.json({ error: message }, { status });
+  }
+}
+
+export async function DELETE(request) {
+  const limit = checkRateLimit("keywords_delete", RATE_LIMITS.keywords_delete);
+  if (!limit.ok) {
+    return NextResponse.json({ error: `Too many deletions. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
+  }
+  try {
+    const body = await request.json();
+    const removed = await deleteKeywords(body.ids);
+    return NextResponse.json({ removed });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not remove keywords.";
+    const status = message.startsWith("Select") || message.startsWith("None") ? 400 : 503;
     return NextResponse.json({ error: message }, { status });
   }
 }

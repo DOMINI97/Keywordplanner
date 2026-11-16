@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runDiscovery } from "@/lib/discovery";
+import { runBulkDiscovery, MAX_BULK_SEEDS } from "@/lib/discovery";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function POST(request) {
@@ -9,8 +9,12 @@ export async function POST(request) {
   }
   try {
     const body = await request.json();
-    const result = await runDiscovery({
-      seed: body.seed,
+    const seeds = Array.isArray(body.seeds) ? body.seeds : body.seed;
+    if (Array.isArray(seeds) && seeds.length > MAX_BULK_SEEDS) {
+      return NextResponse.json({ error: `Run at most ${MAX_BULK_SEEDS} seeds per discovery request.` }, { status: 400 });
+    }
+    const result = await runBulkDiscovery({
+      seeds,
       country: body.country,
       language: body.language,
       providers: body.providers,

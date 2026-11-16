@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui";
 
 const REQUIRED_VARS = [
-  ["GOOGLE_ADS_DEVELOPER_TOKEN", "Developer token from your Google Ads manager account"],
   ["GOOGLE_ADS_CUSTOMER_ID", "Customer ID of the account with keyword planning access"],
   ["GOOGLE_ADS_CLIENT_ID", "OAuth client ID from Google Cloud console"],
   ["GOOGLE_ADS_CLIENT_SECRET", "OAuth client secret"],

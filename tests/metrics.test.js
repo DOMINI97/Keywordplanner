@@ -29,9 +29,8 @@ describe("google ads constant mappings", () => {
 });
 
 describe("adsCredentials", () => {
-  it("requires all five credentials and reports missing env vars", () => {
+  it("requires the four credentials and reports missing env vars", () => {
     const result = adsCredentials({
-      GOOGLE_ADS_DEVELOPER_TOKEN: "tok",
       GOOGLE_ADS_CUSTOMER_ID: "123-456-7890",
     });
     expect(result.configured).toBe(false);
@@ -40,7 +39,6 @@ describe("adsCredentials", () => {
 
   it("accepts a complete set including optional login customer id", () => {
     const result = adsCredentials({
-      GOOGLE_ADS_DEVELOPER_TOKEN: "tok",
       GOOGLE_ADS_CUSTOMER_ID: "1234567890",
       GOOGLE_ADS_CLIENT_ID: "id",
       GOOGLE_ADS_CLIENT_SECRET: "secret",

@@ -275,7 +275,13 @@ export default function DatabasePage() {
                   { header: "Market", cell: (row) => `${row.country}/${row.language}` },
                   { header: "Volume", cell: (row) => (
                     <span className="flex items-center gap-1">
-                      {row.searchVolume ?? "—"}
+                      {row.searchVolume ?? (
+                        row.volumeEstimate?.state === "estimated" ? (
+                          <span title={row.volumeEstimate.methodology} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900 dark:text-amber-100">
+                            est. {row.volumeEstimate.range.min.toLocaleString()}–{row.volumeEstimate.range.max.toLocaleString()} (very low confidence)
+                          </span>
+                        ) : "—"
+                      )}
                       <FreshnessChip state={row.freshness.search_volume?.state || "missing"} />
                     </span>
                   ) },
@@ -382,6 +388,16 @@ export default function DatabasePage() {
       {detail ? (
         <Card title={`History: ${detail.term} (${detail.country}/${detail.language})`}>
           <div className="grid gap-4 md:grid-cols-2">
+            {detail.summary?.volumeEstimate?.state === "estimated" ? (
+              <div className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                <p className="font-medium">Search volume estimate (not verified)</p>
+                <p>Range {detail.summary.volumeEstimate.range.min.toLocaleString()}–{detail.summary.volumeEstimate.range.max.toLocaleString()}/month · confidence: {detail.summary.volumeEstimate.confidence}{detail.summary.volumeEstimate.stale ? " · based on stale interest data" : ""}</p>
+                <p className="mt-1">{detail.summary.volumeEstimate.methodology}</p>
+                <p className="mt-1 text-amber-700 dark:text-amber-200">
+                  Input: interest index {detail.summary.volumeEstimate.inputs[0]?.value} (source {detail.summary.volumeEstimate.inputs[0]?.source}, captured {new Date(detail.summary.volumeEstimate.inputs[0]?.capturedAt).toLocaleString()})
+                </p>
+              </div>
+            ) : null}
             <div>
               <h3 className="text-sm font-semibold">Metric history</h3>
               {detail.metricsHistory.length === 0 ? (
@@ -428,7 +444,7 @@ export default function DatabasePage() {
           <DataTable
             columns={[
               { header: "Market", cell: (row) => `${row.country}/${row.language}` },
-              { header: "Volume", cell: (row) => row.searchVolume ?? "—" },
+              { header: "Volume", cell: (row) => row.searchVolume ?? (row.volumeEstimate?.state === "estimated" ? `est. ${row.volumeEstimate.range.min.toLocaleString()}–${row.volumeEstimate.range.max.toLocaleString()}` : "—") },
               { header: "Competition", cell: (row) => row.competition ?? "—" },
               { header: "Interest", cell: (row) => row.interestIndex ?? "—" },
               { header: "Volume freshness", cell: (row) => <FreshnessChip state={row.freshness.search_volume?.state || "missing"} /> },

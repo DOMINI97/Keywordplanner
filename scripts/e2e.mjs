@@ -19,7 +19,7 @@ async function json(path, options = {}) {
 }
 
 const NAV_PAGES = [
-  "/", "/explorer", "/suggestions", "/trends", "/difficulty", "/clustering",
+  "/", "/privacy", "/overview", "/explorer", "/suggestions", "/trends", "/difficulty", "/clustering",
   "/serp", "/competitors", "/database", "/projects", "/saved", "/reports", "/settings",
 ];
 

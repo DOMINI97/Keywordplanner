@@ -123,6 +123,118 @@ describe("integration: keyword database", () => {
   );
 });
 
+describe("integration: phase 2 research workflow", () => {
+  it(
+    "runs multi-seed discovery, deduplicates across seeds, and attributes sources",
+    guard(async () => {
+      const response = await fetch(`${BASE}/api/discovery`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seeds: ["winter gloves", "summer gloves"], country: "US", language: "en", providers: ["local_combinations"] }),
+      });
+      const body = await response.json();
+      expect(response.status).toBe(200);
+      expect(body.seeds).toEqual(["winter gloves", "summer gloves"]);
+      expect(body.suggestions.length).toBeGreaterThan(0);
+      for (const suggestion of body.suggestions) {
+        expect(suggestion.sources).toContain("local_combinations");
+      }
+      const term = body.suggestions.find((row) => (row.seeds || []).length > 1);
+      if (term) expect(term.seeds.length).toBe(2);
+    }),
+  );
+
+  it(
+    "rejects bulk discovery with more seeds than the cap",
+    guard(async () => {
+      const seeds = Array.from({ length: 11 }, (_, index) => `seed ${index}`);
+      const { status, body } = await json("/api/discovery", { method: "POST", body: JSON.stringify({ seeds, country: "US", language: "en", providers: ["local_combinations"] }) });
+      expect(status).toBe(400);
+      expect(body.error).toMatch(/at most 10 seeds/i);
+    }),
+  );
+
+  it(
+    "saves, exports, and removes keywords end to end",
+    guard(async () => {
+      const unique = `phase2 export probe ${Date.now()}`;
+      const save = await json("/api/keywords", { method: "POST", body: JSON.stringify({ term: unique, country: "US", language: "en" }) });
+      expect(save.status).toBe(201);
+      const keywordId = save.body.keyword.id;
+
+      const csv = await fetch(`${BASE}/api/export?scope=database&format=csv&query=${encodeURIComponent(unique)}`);
+      expect(csv.status).toBe(200);
+      expect(csv.headers.get("Content-Type")).toContain("text/csv");
+      const text = await csv.text();
+      const lines = text.trim().split("\r\n");
+      expect(lines[0]).toContain("term");
+      expect(text).toContain(unique);
+
+      const jsonExport = await json(`/api/export?scope=database&format=json&query=${encodeURIComponent(unique)}`);
+      expect(jsonExport.status).toBe(200);
+      expect(jsonExport.body.rows[0].term).toBe(unique);
+
+      const scopedMissingId = await json("/api/export?scope=collection&format=csv");
+      expect(scopedMissingId.status).toBe(400);
+
+      const removed = await json("/api/keywords", { method: "DELETE", body: JSON.stringify({ ids: [keywordId] }) });
+      expect(removed.status).toBe(200);
+      expect(removed.body.removed).toBe(1);
+      const removedAgain = await json("/api/keywords", { method: "DELETE", body: JSON.stringify({ ids: [keywordId] }) });
+      expect(removedAgain.status).toBe(400);
+    }),
+  );
+
+  it(
+    "lists saved keywords without fabricating rows",
+    guard(async () => {
+      const { status, body } = await json("/api/saved");
+      expect(status).toBe(200);
+      expect(Array.isArray(body.keywords)).toBe(true);
+      for (const row of body.keywords) {
+        expect(row).toHaveProperty("project");
+        expect(row).toHaveProperty("term");
+      }
+    }),
+  );
+
+  it(
+    "surfaces volume estimates and export estimate columns honestly",
+    guard(async () => {
+      const { status, body } = await json("/api/database?limit=5");
+      expect(status).toBe(200);
+      for (const keyword of body.keywords) {
+        if (keyword.searchVolume === null) {
+          expect(keyword.volumeEstimate).not.toBeNull();
+          expect(["estimated", "insufficient_data"]).toContain(keyword.volumeEstimate.state);
+          if (keyword.volumeEstimate.state === "estimated") {
+            expect(keyword.volumeEstimate.confidence).toBe("very_low");
+            expect(keyword.volumeEstimate.inputs.length).toBeGreaterThan(0);
+            expect(keyword.volumeEstimate.methodology).toMatch(/relative rank|calibration/i);
+          }
+        }
+      }
+      const csv = await fetch(`${BASE}/api/export?scope=database&format=csv&limit=1`);
+      const header = (await csv.text()).split("\r\n")[0];
+      expect(header).toContain("volume_estimate_min");
+      expect(header).toContain("volume_estimate_confidence");
+    }),
+  );
+
+  it(
+    "reports analysis without fabricating demand for dataless terms",
+    guard(async () => {
+      const unique = `estimate probe ${Date.now()}`;
+      const { status, body } = await json("/api/intelligence", { method: "POST", body: JSON.stringify({ terms: [unique], country: "US", language: "en" }) });
+      expect(status).toBe(200);
+      const entry = body.keywords[0];
+      expect(entry.volume).toBeNull();
+      expect(entry.volumeEstimate.state).toBe("insufficient_data");
+      expect(entry.opportunity.state).toBe("insufficient_data");
+    }),
+  );
+});
+
 describe("integration: rate limiting", () => {
   afterAll(async () => {
     if (up) await fetch(`${BASE}/api/dev/rate-limit-reset`, { method: "POST" }).catch(() => null);

@@ -96,6 +96,8 @@ export function Loading({ label = "Loading…" }) {
 
 // Accepts both column contracts: { key, label, render } (canonical) and
 // { header, cell } (legacy call sites in database/serp/competitors/trends).
+// This variant stays stateless so server components can import it; the
+// filterable/sortable client version lives in components/DataTable.js.
 export function DataTable({ columns, rows, emptyMessage = "No records yet.", getRowKey }) {
   const normalized = columns.map((column) => ({
     ...column,

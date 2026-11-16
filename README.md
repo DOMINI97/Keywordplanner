@@ -17,7 +17,7 @@ All provider credentials are optional; features degrade honestly when absent. Ne
 | Variable | Provider | Purpose |
 |---|---|---|
 | `DATABASE_URL` | — | PostgreSQL connection (required) |
-| `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads | Verified search volume, competition, top-of-page bids, monthly volume history |
+| `GOOGLE_ADS_CUSTOMER_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads | Verified search volume, competition, top-of-page bids, monthly volume history |
 | `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Google Ads | Optional manager account |
 | `GSC_CLIENT_ID`, `GSC_CLIENT_SECRET`, `GSC_REFRESH_TOKEN`, `GSC_SITE_URL` | Google Search Console | Queries/positions for your verified properties |
 | `SERP_EXTERNAL_ENDPOINT`, `SERP_EXTERNAL_API_KEY` | External SERP provider | Live full-SERP lookups (paid, your own subscription) |
@@ -30,7 +30,7 @@ PostgreSQL on the default configured host/port (project uses localhost:5433). Op
 
 ## API provider setup
 
-- **Google Ads**: create an OAuth client + refresh token, enable the Google Ads API, and set the five required vars. Requests are batched (50 terms), TTL-cached 7 days, and spaced 300 ms.
+- **Google Ads**: enable the Google Ads API in your Google Cloud project, create an OAuth client + refresh token, and set the four required vars. Developer tokens are no longer required (sunset 2026-09-09); access is tied to the Cloud project that owns the OAuth client. Requests are batched (50 terms), TTL-cached 7 days, and spaced 300 ms.
 - **Google Trends**: free, no key. Interest (0–100 relative index) is cached 12 h via `ProviderCache` and never presented as search volume. Google rate limits may return 429 — failures are shown honestly.
 - **Google Search Console**: OAuth like Ads plus `GSC_SITE_URL` (`sc-domain:example.com` or `https://example.com/`). Works only for properties you verify.
 - **External SERP provider**: point `SERP_EXTERNAL_ENDPOINT` at any permitted HTTPS endpoint returning SerpAPI-style `organic_results`; lookups are rate-limited to one snapshot per keyword per 6 h unless forced.
@@ -106,7 +106,7 @@ The orchestrator (`lib/discovery.js`) normalizes terms, deduplicates case-insens
 
 Provider-based metrics in `lib/providers/`:
 
-- `googleAds` – verified metrics via `KeywordPlanIdeas.generateKeywordHistoricalMetrics` (avg monthly searches, competition, competition index, low/high top-of-page bids, monthly volume history). OAuth2 refresh-token flow, developer-token headers, retry on 429/5xx, constant-ID mappings for all supported markets and languages (US 2840, GB 2826, PK 2586, CA 2124, AU 2036; en 1000, ur 1041, …). Never called until all five required env vars are set.
+- `googleAds` – verified metrics via `KeywordPlanIdeas.generateKeywordHistoricalMetrics` (avg monthly searches, competition, competition index, low/high top-of-page bids, monthly volume history). OAuth2 refresh-token flow, retry on 429/5xx, constant-ID mappings for all supported markets and languages (US 2840, GB 2826, PK 2586, CA 2124, AU 2036; en 1000, ur 1041, …). Never called until all four required env vars are set. Developer tokens were sunset by Google (2026-09-09) and are not required.
 - `trendsInterest` – free Google Trends interest (0–100 relative index) as an explicitly labelled third-party estimate, never search volume; stops politely on rate limits.
 
 `lib/metrics.js` persists everything in `KeywordMetric` (per metric kind, with `verified`/`third_party` source attribution and `capturedAt` freshness), enforces per-provider TTLs (Ads 7 days, Trends 24 h), 300 ms request spacing, 50-term batches, and case-insensitive normalization. `GET /api/metrics/status` reports the credential checklist (env vars only, never their values); `POST /api/metrics` returns per-term summaries where unavailable metrics are honestly `null`.
@@ -146,3 +146,23 @@ A reusable personal keyword intelligence database (`lib/database.js`, `lib/trend
 - **API result caching** – generic `ProviderCache` table (`lib/cache.js`): deterministic keys, TTL-based expiry, cache hits logged as `cached` in `ApiUsage`; Trends refreshes within 12 h never re-hit Google. Expired rows can be purged.
 - **Background research jobs** – `metrics_refresh` / `trends_refresh` jobs queue in `KeywordResearchJob` and are processed sequentially in-process with 300 ms spacing (no daemon, no scraping); failures keep their honest error message.
 - **Indexes** – migration `week6_keyword_database` adds `KeywordMetric(keywordId, metricKind)`, `KeywordMetric(source, capturedAt)`, `SerpResult(keywordId, capturedAt)`, `KeywordTrend(keywordId, period)`, `KeywordResearchJob(status, createdAt)` + `(query)`, `Keyword(apiUpdated)` and collection join indexes for efficient queries.
+
+## Phase 2 — personal research workflow
+
+A Phase 2 hardening pass (`docs/PHASE2_AUDIT.md` records the audit and plan) improved the core research loop without changing the honest-metrics model:
+
+- **Multi-seed bulk discovery** – `/suggestions` accepts up to 10 seeds (one per line or comma-separated). Providers run per seed with the same spacing/caching; results merge across seeds with cross-seed dedup (`lib/discovery.js` `parseSeeds`, `runBulkDiscovery`). Each suggestion lists the seeds that produced it, and provider chips summarize per-seed outcomes ("3 ok · 1 failed"). A failing seed or provider never blocks the others.
+- **CSV and JSON export** – `GET /api/export?scope=database|collection|project&format=csv|json` (`lib/export.js`, paginated up to 1000 rows) plus a real `/reports` page. Exported cells hold only stored data: empty cells mean the metric was never captured; `volume_source` and `volume_freshness` travel with every row. Nothing is estimated during export.
+- **Saved keywords** – `/saved` lists `ProjectKeyword` rows with `saved: true` across projects, with select-all/bulk "remove from project" (the stored keyword and its history are kept). Backed by `GET/DELETE /api/saved`.
+- **Keyword removal** – `DELETE /api/keywords` removes stored keywords in bulk (metrics/SERP/trend history cascade by schema design). `/explorer` now has row selection, a client-side filter box, sortable columns, and bulk remove.
+- **Bug fixed during the audit** – `summaryForRows` previously returned competition/index/bid fields as raw `{value, source}` objects; it now unwraps plain values (and adds bid fields), so tables and exports show real values instead of `[object Object]`.
+
+## Search volume estimation model (Phase 2)
+
+When no verified volume exists but Google Trends interest is stored, `lib/estimate.js` produces a clearly-labelled estimate instead of "unavailable":
+
+- **Methodology (fixed and documented):** the freshest stored Trends interest index (0–100, a *relative* popularity rank — never volume) is mapped through a fixed calibration to one of eight wide, overlapping monthly-search bands (e.g. interest 30 → 500–5,000/month). Relative interest cannot pin down absolute volume, so bands are deliberately wide.
+- **Confidence is always `very_low`** and every estimate says so wherever it appears (`/database` list + detail card, `/explorer` chips, opportunity explanations, export column). Verified volume always takes precedence and hides the estimate.
+- **Provenance travels with the estimate:** inputs (the exact interest row used, with source + `capturedAt` + staleness), the methodology sentence, and the estimation timestamp are returned by the API, rendered in the keyword detail, and persisted as an internal `volume_estimate` metric by the intelligence engine (raw payload keeps range, inputs, methodology).
+- **Zero interest or no data → "Search volume unavailable."** The model refuses to guess.
+- **Opportunity engine** accepts estimated demand: without verified volume it scores from the band midpoint, returns `state: "estimated"` with `estimateSource: google_trends_calibration`, and its explanation explicitly says the points come from an estimate, "not verified volume".

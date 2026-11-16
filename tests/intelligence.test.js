@@ -89,6 +89,31 @@ describe("opportunity score", () => {
     const weighted = calculateOpportunity({ searchVolume: 1000, competitionIndex: 50, intent: "informational" }, { weights: { volume: 1, competition: 0, intent: 0 } });
     expect(weighted.score).toBe(Math.round(weighted.breakdown.volume.points));
   });
+
+  it("scores from a labelled volume estimate instead of refusing, and says so", () => {
+    const estimate = {
+      state: "estimated",
+      range: { min: 500, max: 5000 },
+      midpoint: 2750,
+      confidence: "very_low",
+    };
+    const result = calculateOpportunity({ intent: "informational", competitionIndex: 40, volumeEstimate: estimate });
+    expect(result.state).toBe("estimated");
+    expect(result.score).not.toBeNull();
+    expect(result.estimateSource).toBe("google_trends_calibration");
+    expect(result.estimateConfidence).toBe("very_low");
+    expect(result.explanations.join(" ")).toMatch(/ESTIMATE/i);
+    expect(result.explanations.join(" ")).toMatch(/not verified volume/);
+  });
+
+  it("still refuses when the estimate is unusable (insufficient data)", () => {
+    const result = calculateOpportunity({
+      intent: "transactional",
+      volumeEstimate: { state: "insufficient_data", midpoint: null, range: null, confidence: null },
+    });
+    expect(result.state).toBe("insufficient_data");
+    expect(result.score).toBeNull();
+  });
 });
 
 describe("clustering", () => {
