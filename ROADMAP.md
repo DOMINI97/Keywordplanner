@@ -10,8 +10,8 @@ Eight milestones for KeywordLab. Status is kept accurate as work progresses.
 | 4 | SEO intelligence engine | ✅ Done | Rules-based intent classification, SERP-based difficulty (insufficient-data/limited/full states), configurable opportunity score with explanations, 4-mode clustering (union-find + Fuse.js), long-tail analysis. |
 | 5 | SERP and competitor research | ✅ Done | SERP snapshots with full provenance labels, import (user-supplied URLs), optional external provider, Search Console discovery + position history, snapshot diffing, domain comparison, top-page analysis. |
 | 6 | Trends and keyword database | ✅ Done | Reusable keyword database with history/freshness, monthly metrics history in KeywordTrend, trend visualization (Recharts), country comparison, collections, ProviderCache, background research jobs, performance indexes. |
-| 7 | Saved keywords, reports, exports | ❌ **Spec never provided — not implemented** | `/saved` and `/reports` remain Week 1 stubs. |
-| 8 | Testing, security, optimization, documentation | ✅ Done | 86 tests (unit + DB roundtrip + API integration), HTTP e2e walk, input validation audit, rate limits, safe DB error handling, pagination, caching, DEVELOPMENT_STATUS/ROADMAP/CHANGELOG + full README ops sections. |
+| 7 | Saved keywords, reports, exports | ✅ Done | `/saved` with bulk remove, research notes + normalized tags, `/reports` with CSV/JSON/XLSX export (database/collection/project scopes, provenance columns, 1,000-row cap). |
+| 8 | Testing, security, optimization, documentation | ✅ Done | 177 tests (unit + DB roundtrip + API integration + route error masking), 35-check HTTP e2e walk, input validation audit, rate limits + provider budgets, centralized safe error handling (only validation messages pass; all internals masked as 503), pagination, caching, DEVELOPMENT_STATUS/ROADMAP/CHANGELOG + full README ops sections. |
 
 ## Non-negotiable rules across all milestones
 

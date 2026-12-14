@@ -90,7 +90,7 @@ export default function ReportsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Reports and Exports"
-        description="Download stored research as CSV or JSON. Every row keeps its source labels; missing metrics stay empty instead of being estimated."
+        description="Download stored research as CSV, an Excel workbook (XLSX) or JSON. Every row keeps its source labels; missing metrics stay empty instead of being estimated."
       />
       <Card title="Build an export">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -101,6 +101,7 @@ export default function ReportsPage() {
             onChange={(event) => setFormat(event.target.value)}
             options={[
               { value: "csv", label: "CSV (opens in Excel)" },
+              { value: "xlsx", label: "Excel workbook (XLSX)" },
               { value: "json", label: "JSON" },
             ]}
           />

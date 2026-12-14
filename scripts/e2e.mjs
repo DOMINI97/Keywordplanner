@@ -49,9 +49,49 @@ const main = async () => {
   check("database search finds new keyword", database.body?.keywords?.length === 1);
   check("database row carries freshness state", database.body?.keywords?.[0]?.freshness?.search_volume?.state === "missing");
 
+  const databasePage = await json("/api/database?limit=1&offset=0");
+  check(
+    "database exposes pagination metadata",
+    databasePage.body?.limit === 1
+      && databasePage.body?.offset === 0
+      && typeof databasePage.body?.total === "number",
+  );
+
+  const explorerPage = await json("/api/keywords?limit=1&offset=0");
+  check(
+    "explorer exposes pagination metadata",
+    explorerPage.body?.limit === 1
+      && explorerPage.body?.offset === 0
+      && typeof explorerPage.body?.total === "number"
+      && explorerPage.body?.keywords?.length <= 1,
+  );
+
+  // 4b. XLSX export returns a real Excel container (ZIP magic bytes).
+  const xlsx = await fetch(`${BASE}/api/export?scope=database&format=xlsx&query=${encodeURIComponent(uniqueTerm)}`);
+  const xlsxBytes = new Uint8Array(await xlsx.arrayBuffer());
+  check(
+    "xlsx export returns a real workbook",
+    xlsx.status === 200
+      && (xlsx.headers.get("Content-Type") || "").includes("spreadsheetml")
+      && xlsxBytes[0] === 0x50
+      && xlsxBytes[1] === 0x4b,
+  );
+
   // 5. Detail endpoint.
   const detail = await json(`/api/database/keyword?term=${encodeURIComponent(uniqueTerm)}&country=US`);
   check("keyword detail found", detail.status === 200 && detail.body.term === uniqueTerm);
+
+  // 5b. Discovery accepts the exact payload the Suggestions UI sends:
+  // seeds is a textarea string, not an array. Regression guard for the
+  // broken seed-to-discovery workflow.
+  const uiDiscovery = await json("/api/discovery", { method: "POST", body: JSON.stringify({
+    seeds: `e2e seed one\n${uniqueTerm}`,
+    country: "US",
+    language: "en",
+    modes: ["related"],
+    providers: ["local_combinations"],
+  }) });
+  check("UI-shaped seed textarea runs discovery", uiDiscovery.status === 200 && uiDiscovery.body?.seeds?.length === 2, JSON.stringify(uiDiscovery.body?.error || ""));
 
   // 6. Collections lifecycle.
   const collection = await json("/api/collections", { method: "POST", body: JSON.stringify({ name: `E2E Collection ${Date.now()}` }) });
@@ -93,13 +133,16 @@ const main = async () => {
   const invalid = await json("/api/serp/import", { method: "POST", body: JSON.stringify({ term: uniqueTerm, country: "XX", text: "https://example.com/x" }) });
   check("invalid market rejected cleanly", invalid.status === 400 && invalid.body.error === "Choose a supported market.");
 
-  // 11. Cleanup: remove the e2e keyword.
-  const cleanup = await json("/api/keywords");
+  // 11. Cleanup: remove the e2e keyword. The DELETE API expects { ids: [...] },
+  // and the check must verify the deletion actually happened.
+  const cleanup = await json(`/api/keywords?query=${encodeURIComponent(uniqueTerm)}`);
   const createdKeyword = (cleanup.body?.keywords || []).find((keyword) => keyword.term === uniqueTerm);
   if (createdKeyword) {
-    await fetch(`${BASE}/api/keywords`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: createdKeyword.id }) });
+    const removed = await json("/api/keywords", { method: "DELETE", body: JSON.stringify({ ids: [createdKeyword.id] }) });
+    check("cleanup removes the e2e keyword", removed.status === 200 && removed.body?.removed === 1, JSON.stringify(removed.body));
+  } else {
+    check("cleanup removes the e2e keyword", false, "created keyword was not found for cleanup");
   }
-  check("cleanup executed (keyword delete endpoint optional)", true);
 
   const passed = checks.filter((entry) => entry.pass).length;
   console.log(`\n${passed}/${checks.length} checks passed.`);

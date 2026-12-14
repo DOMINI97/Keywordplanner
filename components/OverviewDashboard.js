@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Icon } from "@/components/Icon";
 import { Alert, Card, EmptyState, Loading, PageHeader, StatCard } from "@/components/ui";
 
 function formatDate(value) {
@@ -41,12 +43,56 @@ export function OverviewDashboard() {
     ["Projects", data.projects],
   ];
 
+  const quickStart = [
+    {
+      href: "/explorer",
+      icon: "magnifying-glass",
+      title: "Find keywords",
+      body: "Save a term and collect its metrics automatically.",
+    },
+    {
+      href: "/trends",
+      icon: "chart-line",
+      title: "Explore trends",
+      body: "See interest over time, regions and related searches.",
+    },
+    {
+      href: "/database",
+      icon: "database",
+      title: "Review your library",
+      body: "Filter, compare and export everything you have saved.",
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Workspace"
         title="Overview"
         description={data.notice}
       />
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        {quickStart.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-electric-400 dark:border-midnight-700 dark:bg-midnight-900 dark:hover:border-electric-500"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-electric-50 text-electric-600 dark:bg-electric-950 dark:text-electric-300">
+              <Icon name={item.icon} />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-1 text-sm font-semibold">
+                {item.title}
+                <Icon name="arrow-right" className="text-[10px] text-slate-400 transition-transform group-hover:translate-x-0.5" />
+              </span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{item.body}</span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
       <section className="grid gap-3 sm:grid-cols-3">
         {cards.map(([label, value]) => (
           <StatCard key={label} label={label} value={value} />
@@ -77,7 +123,7 @@ export function OverviewDashboard() {
               No opportunity scores yet. Scores are calculated only from real data in later modules.
             </EmptyState>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-midnight-700">
               {data.opportunities.map((item) => (
                 <li key={item.id} className="flex justify-between py-2">
                   <span>{item.term}</span>
@@ -91,7 +137,7 @@ export function OverviewDashboard() {
           {data.recentKeywords.length === 0 ? (
             <EmptyState>No keywords stored. Add one from Keyword Explorer.</EmptyState>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-midnight-700">
               {data.recentKeywords.map((item) => (
                 <li key={item.id} className="flex justify-between py-2">
                   <span>{item.term}</span>
@@ -105,7 +151,7 @@ export function OverviewDashboard() {
           {data.activity.length === 0 ? (
             <EmptyState>No research jobs yet. Activity appears when keywords are researched.</EmptyState>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-midnight-700">
               {data.activity.map((item) => (
                 <li key={item.id} className="flex justify-between gap-4 py-2">
                   <span>{item.query}</span>
@@ -126,7 +172,7 @@ export function OverviewDashboard() {
                 {item.name}
                 <span className="block text-slate-500">{item.note}</span>
               </span>
-              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-midnight-800">
                 {item.configured ? "Configured" : "Not configured"}
               </span>
             </li>

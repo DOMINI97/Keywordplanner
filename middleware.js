@@ -1,29 +1,56 @@
 import { NextResponse } from "next/server";
+import { SESSION_COOKIE, verifySessionToken } from "./lib/authToken";
 
-// Optional access control for mutating API routes. KeywordLab is designed for
-// local single-user use; if you expose it beyond localhost, set
-// APP_ACCESS_TOKEN and every state-changing API request must send it in the
-// "x-app-token" header. Reads stay open; no token configured means no gate.
-const OPEN_PATHS = ["/api/health", "/api/dev/rate-limit-reset"];
+// Every page and API route requires a signed-in account, except the public
+// entry points listed here. The cookie is verified cryptographically here (no
+// database call in the Edge runtime); routes additionally load the user.
+const PUBLIC_PATHS = [
+  "/",
+  "/login",
+  "/explorer",
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/logout",
+  "/api/auth/me",
+  "/api/health",
+  "/api/keywords",
+  "/api/metrics",
+  "/api/competition",
+  "/api/dev/rate-limit-reset",
+];
 
-export function middleware(request) {
-  if (request.method === "GET" || request.method === "HEAD") {
+function isPublic(pathname) {
+  if (PUBLIC_PATHS.includes(pathname)) return true;
+  // API routes match exactly: a public entry point must not expose its
+  // sub-routes (e.g. /api/metrics must not make /api/metrics/status public).
+  if (pathname.startsWith("/api/")) return false;
+  // Page sections may have sub-paths (e.g. /explorer/...). "/" stays exact.
+  return PUBLIC_PATHS.some((path) => path !== "/" && pathname.startsWith(`${path}/`));
+}
+
+export async function middleware(request) {
+  const { pathname } = request.nextUrl;
+  if (isPublic(pathname)) {
     return NextResponse.next();
   }
-  if (OPEN_PATHS.some((path) => request.nextUrl.pathname.startsWith(path))) {
+
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const session = token ? await verifySessionToken(token) : null;
+  if (session) {
     return NextResponse.next();
   }
-  const expected = process.env.APP_ACCESS_TOKEN;
-  if (!expected) {
-    return NextResponse.next();
+
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   }
-  const provided = request.headers.get("x-app-token");
-  if (provided === expected) {
-    return NextResponse.next();
-  }
-  return NextResponse.json({ error: "Unauthorized. Send the access token in the x-app-token header." }, { status: 401 });
+
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
+  return NextResponse.redirect(loginUrl);
 }
 
 export const config = {
-  matcher: "/api/:path*",
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

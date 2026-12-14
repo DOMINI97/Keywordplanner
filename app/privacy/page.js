@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         <p>
           All research data — keywords, projects, collections, suggestions, SERP snapshots and
           captured metrics — is stored in the PostgreSQL database configured on your machine via
-          the <code className="rounded bg-slate-100 px-1 py-0.5 text-xs dark:bg-slate-800">DATABASE_URL</code>{" "}
+          the <code className="rounded bg-slate-100 px-1 py-0.5 text-xs dark:bg-midnight-800">DATABASE_URL</code>{" "}
           environment variable. Nothing is replicated anywhere else.
         </p>
         <p>

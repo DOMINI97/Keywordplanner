@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { clusterKeywords } from "@/lib/intelligence/clustering";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
+import { clientIp } from "@/lib/clientIp";
+import { currentUser, unauthenticated } from "@/lib/apiAuth";
 
 export async function POST(request) {
-  const limit = checkRateLimit("intelligence", RATE_LIMITS.intelligence);
+  const limit = checkRateLimit(`intelligence:${clientIp(request)}`, RATE_LIMITS.intelligence);
   if (!limit.ok) {
     return NextResponse.json({ error: `Too many clustering requests. Try again in ${Math.ceil(limit.retryAfterMs / 1000)}s.` }, { status: 429, headers: { "Retry-After": String(Math.ceil(limit.retryAfterMs / 1000)) } });
   }
+  const user = await currentUser();
+  if (!user) return unauthenticated();
   try {
     const body = await request.json();
     const mode = ["exact", "phrase", "topic", "intent"].includes(body.mode) ? body.mode : "phrase";
@@ -15,6 +19,7 @@ export async function POST(request) {
     let terms = Array.isArray(body.terms) ? body.terms : null;
     if (!terms) {
       const keywords = await prisma.keyword.findMany({
+        where: { userId: user.id },
         orderBy: { updatedAt: "desc" },
         take: 500,
         select: { term: true },

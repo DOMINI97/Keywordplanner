@@ -43,7 +43,7 @@ export default function ProjectsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="My Projects" description="Group keyword research per website or campaign." />
-      <form onSubmit={onSubmit} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-[1fr_180px_auto]">
+      <form onSubmit={onSubmit} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-midnight-700 dark:bg-midnight-900 sm:grid-cols-[1fr_180px_auto]">
         <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
         <SelectField label="Market" value={market} onChange={(event) => setMarket(event.target.value)} options={marketOptions} />
         <Button type="submit" className="self-end">Create project</Button>
@@ -54,7 +54,7 @@ export default function ProjectsPage() {
       ) : projects.length === 0 ? (
         <EmptyState title="No projects yet.">Create your first project above to start grouping keywords.</EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-midnight-700 dark:border-midnight-700 dark:bg-midnight-900">
           {projects.map((project) => (
             <li key={project.id} className="flex items-center justify-between p-4 text-sm">
               <span>{project.name}</span>

@@ -3,17 +3,28 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon pooled connections need a direct (non-pooled) URL for migrations.
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
-  id        String    @id @default(cuid())
-  email     String    @unique
-  name      String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  projects  Project[]
+  id           String              @id @default(cuid())
+  email        String              @unique
+  name         String?
+  passwordHash String?
+  // Bumped to invalidate every outstanding session token for this account.
+  sessionVersion Int              @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  projects     Project[]
+  keywords     Keyword[]
+  collections  KeywordCollection[]
+  jobs         KeywordResearchJob[]
+  trendCollections TrendCollection[]
+  aiPreference AiPreference?
+  researchRuns ResearchRun[]
 }
 
 model Project {
@@ -34,6 +45,10 @@ model Keyword {
   term      String
   language  String           @default("en")
   country   String           @default("US")
+  userId    String?
+  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Set only for anonymous guest-trial keywords; null for owned/legacy rows.
+  guestIpHash String?
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
   metrics   KeywordMetric[]
@@ -41,8 +56,14 @@ model Keyword {
   trends    KeywordTrend[]
   serp      SerpResult[]
   collections CollectionKeyword[]
+  trendRegions TrendRegion[]
+  relatedQueries RelatedQuery[]
+  relatedTopics RelatedTopic[]
 
-  @@unique([term, language, country])
+  @@unique([term, language, country, userId])
+  @@unique([term, language, country, guestIpHash])
+  @@index([userId, updatedAt])
+  @@index([guestIpHash, updatedAt])
   @@index([updatedAt])
 }
 
@@ -68,18 +89,22 @@ model ProjectKeyword {
   keywordId String
   saved     Boolean  @default(false)
   notes     String?
+  tags      String[] @default([])
   createdAt DateTime @default(now())
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   keyword   Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, keywordId])
   @@index([keywordId])
+  @@index([tags], type: Gin)
 }
 
 model KeywordResearchJob {
   id        String   @id @default(cuid())
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   status    String   @default("queued")
   query     String
   market    String
@@ -89,6 +114,7 @@ model KeywordResearchJob {
   updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
+  @@index([userId, createdAt])
   @@index([query])
 }
 
@@ -117,11 +143,15 @@ model ProviderCache {
 
 model KeywordCollection {
   id          String   @id @default(cuid())
-  name        String   @unique
+  name        String
   description String?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   keywords    CollectionKeyword[]
+
+  @@unique([userId, name])
 }
 
 model CollectionKeyword {
@@ -173,4 +203,112 @@ model SuggestionSnapshot {
   fetchedAt DateTime @default(now())
 
   @@unique([provider, seed, language, country, modes])
+}
+
+// ===== Google Trends module =====
+// Interest over time reuses Keyword + KeywordTrend. These tables store the
+// additional dimensions returned by the Trends provider. All are scoped to a
+// Keyword (and therefore to the owning user via Keyword.userId).
+
+model TrendRegion {
+  id            String   @id @default(cuid())
+  keywordId     String
+  keyword       Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  regionName    String
+  regionCode    String?
+  interestScore Float
+  countryCode   String
+  source        String
+  collectedAt   DateTime @default(now())
+
+  @@unique([keywordId, regionName, countryCode])
+  @@index([keywordId, countryCode, collectedAt])
+}
+
+model RelatedQuery {
+  id          String   @id @default(cuid())
+  keywordId   String
+  keyword     Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  query       String
+  queryType   String   @default("TOP")
+  score       Float?
+  countryCode String
+  source      String
+  collectedAt DateTime @default(now())
+
+  @@unique([keywordId, query, queryType, countryCode])
+  @@index([keywordId, countryCode, collectedAt])
+}
+
+model RelatedTopic {
+  id          String   @id @default(cuid())
+  keywordId   String
+  keyword     Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  topic       String
+  topicType   String   @default("TOP")
+  topicId     String?
+  score       Float?
+  countryCode String
+  source      String
+  collectedAt DateTime @default(now())
+
+  @@unique([keywordId, topic, topicType, countryCode])
+  @@index([keywordId, countryCode, collectedAt])
+}
+
+model TrendCollection {
+  id           String   @id @default(cuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyword      String
+  countryCode  String
+  status       String   @default("completed")
+  errorMessage String?
+  source       String
+  collectedAt  DateTime @default(now())
+
+  @@index([userId, collectedAt])
+  @@index([status, collectedAt])
+}
+
+// ===== Hybrid AI research =====
+// Per-user AI preferences. Credentials and the Ollama endpoint stay in
+// server-side environment variables; this table stores only selection/model
+// choices so they can be edited without exposing secrets to the browser.
+model AiPreference {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode        String   @default("auto")
+  provider    String?
+  ollamaModel String?
+  geminiModel String?
+  fallback    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Immutable provenance record for one hybrid research run. The keyword rows,
+// metrics, SERP snapshots and Trends points remain the source of truth for
+// reusable data; this table keeps the AI-generated suggestions and the exact
+// provider/evidence mix that produced them.
+model ResearchRun {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode         String
+  term         String
+  country      String
+  language     String
+  status       String   @default("completed")
+  aiProvider   String?
+  aiModel      String?
+  aiFallback   Boolean  @default(false)
+  dataSources  Json?
+  result       Json?
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([term, country, language])
 }

@@ -53,7 +53,7 @@ export default function ClusteringPage() {
           event.preventDefault();
           cluster();
         }}
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-[1fr_auto]"
+        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-midnight-700 dark:bg-midnight-900 sm:grid-cols-[1fr_auto]"
       >
         <SelectField label="Clustering mode" value={mode} onChange={(event) => setMode(event.target.value)} options={MODE_OPTIONS} />
         <Button type="submit" className="self-end" disabled={loading}>Cluster keywords</Button>
@@ -73,11 +73,11 @@ export default function ClusteringPage() {
             <Card key={group.label}>
               <div className="flex items-center justify-between">
                 <p className="font-medium">{group.label}</p>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{group.terms.length}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-midnight-800">{group.terms.length}</span>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {group.terms.map((term) => (
-                  <span key={term} className="rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span key={term} className="rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-midnight-800 dark:text-slate-300">
                     {term}
                   </span>
                 ))}

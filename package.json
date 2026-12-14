@@ -3,26 +3,33 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/app.mjs dev",
+    "dev:next": "next dev",
+    "build": "prisma generate && next build",
+    "start": "node scripts/app.mjs start",
+    "start:next": "next start",
     "test": "vitest run",
     "test:integration": "vitest run tests/integration.test.js tests/db.test.js",
     "test:e2e": "node scripts/e2e.mjs",
+    "trends:setup": "python3.12 -m venv python-trends/.venv && python-trends/.venv/bin/pip install -r python-trends/requirements.txt",
+    "trends:dev": "python-trends/.venv/bin/python -m uvicorn app.main:app --app-dir python-trends --host 127.0.0.1 --port 8001",
+    "trends:test": "cd python-trends && .venv/bin/python -m pytest -q",
     "lint": "eslint .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "ads:auth": "node scripts/google-ads-auth.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
+    "exceljs": "^4.4.0",
     "fuse.js": "^7.5.0",
-    "lucide-react": "^0.553.0",
     "next": "^15.5.6",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "recharts": "^2.15.4"
+    "recharts": "^2.15.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",

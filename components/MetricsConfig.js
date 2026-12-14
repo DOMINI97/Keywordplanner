@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui";
 
-const REQUIRED_VARS = [
-  ["GOOGLE_ADS_CUSTOMER_ID", "Customer ID of the account with keyword planning access"],
-  ["GOOGLE_ADS_CLIENT_ID", "OAuth client ID from Google Cloud console"],
-  ["GOOGLE_ADS_CLIENT_SECRET", "OAuth client secret"],
-  ["GOOGLE_ADS_REFRESH_TOKEN", "OAuth refresh token with AdWords scope"],
-];
-const OPTIONAL_VARS = [["GOOGLE_ADS_LOGIN_CUSTOMER_ID", "Optional manager (MCC) account ID, digits only"]];
+const ENV_DESCRIPTIONS = {
+  GOOGLE_ADS_CUSTOMER_ID: "Customer ID of the account with keyword planning access",
+  GOOGLE_ADS_CLIENT_ID: "OAuth client ID from Google Cloud console",
+  GOOGLE_ADS_CLIENT_SECRET: "OAuth client secret",
+  GOOGLE_ADS_REFRESH_TOKEN: "OAuth refresh token with AdWords scope",
+  GOOGLE_ADS_LOGIN_CUSTOMER_ID: "Optional manager (MCC) account ID, digits only",
+  DATAFORSEO_LOGIN: "API login from app.dataforseo.com/api-access",
+  DATAFORSEO_PASSWORD: "API password from the same DataForSEO page",
+  DATAFORSEO_API_KEY: "Alternative: login:password (or its Base64 form) in one value",
+};
 
 export default function MetricsConfig() {
   const [status, setStatus] = useState(null);
@@ -46,19 +49,19 @@ export default function MetricsConfig() {
               <p className="font-medium">{provider.name}</p>
               <p className="text-sm text-slate-500">{provider.note}</p>
             </div>
-            <span className={`shrink-0 rounded-full px-2 py-1 text-xs ${provider.configured ? "bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-100" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>
+            <span className={`shrink-0 rounded-full px-2 py-1 text-xs ${provider.configured ? "bg-electric-50 text-electric-800 dark:bg-electric-950 dark:text-electric-100" : "bg-slate-100 text-slate-700 dark:bg-midnight-800 dark:text-slate-200"}`}>
               {provider.configured ? "Configured" : "Not configured"}
             </span>
           </div>
           {provider.credentials ? (
             <div className="mt-3 space-y-1">
-              {[...REQUIRED_VARS, ...OPTIONAL_VARS].map(([envVar, description]) => {
+              {(provider.envVars || Object.keys(provider.credentials)).map((envVar) => {
                 const present = provider.credentials[envVar];
                 return (
                   <p key={envVar} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
-                    <span className={`mt-0.5 inline-block h-2 w-2 rounded-full ${present ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"}`} aria-hidden="true" />
+                    <span className={`mt-0.5 inline-block h-2 w-2 rounded-full ${present ? "bg-electric-600" : "bg-slate-300 dark:bg-midnight-700"}`} aria-hidden="true" />
                     <span>
-                      <code>{envVar}</code> — {description}{" "}
+                      <code>{envVar}</code> — {ENV_DESCRIPTIONS[envVar] || "Provider credential"}{" "}
                       <span className="text-slate-400">({present ? "present" : "missing"})</span>
                     </span>
                   </p>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, mapExportRow, parseExportParams, toCsv, EXPORT_COLUMNS, EXPORT_NOTICE } from "../lib/export";
+import ExcelJS from "exceljs";
+import { csvCell, mapExportRow, parseExportParams, toCsv, toXlsx, EXPORT_COLUMNS, EXPORT_NOTICE } from "../lib/export";
 
 describe("csvCell", () => {
   it("passes plain values through and escapes quotes, commas, and newlines", () => {
@@ -46,6 +47,8 @@ describe("mapExportRow", () => {
       bidHigh: 20,
       collections: [{ name: "Spring list" }],
       projects: [{ name: "Blog" }],
+      notes: "Comparison post angle",
+      tags: ["quick win", "content idea"],
       lastUpdated: "2026-02-02T10:00:00.000Z",
     });
     expect(Object.keys(row)).toEqual(EXPORT_COLUMNS);
@@ -61,7 +64,15 @@ describe("mapExportRow", () => {
       bid_high: 20,
       collections: "Spring list",
       projects: "Blog",
+      notes: "Comparison post angle",
+      tags: "quick win; content idea",
     });
+  });
+
+  it("leaves notes and tags empty for scopes without project link metadata", () => {
+    const row = mapExportRow({ term: "quiet term", country: "US", language: "en", freshness: {} });
+    expect(row.notes).toBe("");
+    expect(row.tags).toBe("");
   });
 
   it("marks never-captured volume as unavailable, not zero", () => {
@@ -81,8 +92,43 @@ describe("parseExportParams", () => {
     const parsed = parseExportParams({ scope: "project", format: "json", id: "p1" });
     expect(parsed.format).toBe("json");
     expect(parsed.scope).toBe("project");
-    const coerced = parseExportParams({ scope: "project", format: "xlsx", id: "p1" });
-    expect(coerced.format).toBe("csv");
+    expect(parseExportParams({ scope: "project", format: "xlsx", id: "p1" }).format).toBe("xlsx");
+    expect(parseExportParams({ format: "pdf" }).format).toBe("csv");
+  });
+});
+
+describe("toXlsx", () => {
+  it("writes a real workbook with a data sheet and an About sheet", async () => {
+    const rows = [
+      mapExportRow({
+        term: "running shoes",
+        country: "US",
+        language: "en",
+        searchVolume: 1200,
+        searchVolumeSource: "verified",
+        freshness: { search_volume: { state: "fresh", capturedAt: "2026-01-01" } },
+        notes: "Comparison post angle",
+        tags: ["quick win"],
+        lastUpdated: "2026-02-02T10:00:00.000Z",
+      }),
+    ];
+    const buffer = await toXlsx(rows, EXPORT_COLUMNS, { scope: "project" });
+
+    // ZIP magic bytes: a real .xlsx container, not a renamed CSV.
+    expect(buffer[0]).toBe(0x50);
+    expect(buffer[1]).toBe(0x4b);
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const sheet = workbook.getWorksheet("Keywords");
+    expect(sheet.getRow(1).values.slice(1)).toEqual(EXPORT_COLUMNS);
+    expect(sheet.getRow(2).getCell(1).value).toBe("running shoes");
+    expect(sheet.getRow(2).getCell(EXPORT_COLUMNS.indexOf("notes") + 1).value).toBe("Comparison post angle");
+    expect(sheet.getRow(2).getCell(EXPORT_COLUMNS.indexOf("tags") + 1).value).toBe("quick win");
+
+    const about = workbook.getWorksheet("About");
+    expect(about.getCell("A4").value).toBe("Notice");
+    expect(String(about.getCell("B4").value)).toMatch(/nothing is estimated/i);
   });
 });
 

@@ -48,7 +48,7 @@ Scope: full inspection of `lib/`, `app/`, `components/`, `prisma/schema.prisma`,
 | 4 | No keyword removal: `DELETE /api/keywords` absent (405) | API route | High |
 | 5 | No table filtering/sorting; `DataTable` is static | `components/ui.js` | Medium |
 | 6 | No volume estimation model (task allows a documented estimate) | `lib/metrics.js` notice | Medium |
-| 7 | No research notes / tagging UI (`ProjectKeyword.notes` unused) | schema | Low |
+| 7 | No research notes / tagging UI (`ProjectKeyword.notes` unused) | schema | ✅ Done — notes + normalized tags, `PATCH /api/saved`, `/saved` editor + tag filter |
 | 8 | Explorer page lacks selection → save → export loop | `app/explorer/page.js` | Medium |
 | 9 | Phase 2 tests and docs absent | tests/ | High |
 
@@ -89,4 +89,22 @@ Gap #6 from the table above is now implemented:
 - Persistence: the intelligence engine stores the estimate as an internal
   `volume_estimate` metric whose `raw` keeps range, inputs, methodology, and
   `estimatedAt` — so estimation history is auditable.
-- Verified: 129 tests (unit + integration), e2e 31/31, lint clean, build ok.
+- Verified: 138 tests with the server down / 155 with the dev server up, e2e 35/35, lint clean, build ok. (Counts refreshed after the notes/tagging, XLSX and honest-metrics follow-ups.)
+
+## 6. Phase 2 follow-up 3: API error masking sweep (2026-11-21)
+
+- `lib/http.js` now uses an allowlist: only known user-facing validation
+  prefixes pass through; Prisma failures, connection errors and unexpected
+  exceptions are replaced by each route's generic fallback and returned as 503.
+  `Project` and `Fetch` were added to the validation prefixes.
+- All remaining routes that returned raw `error.message` were converted to
+  `errorResponse` (discovery, keywords, metrics, intelligence, projects, saved,
+  export, SERP lookup/import/analyze, trends refresh, jobs run, Search Console).
+  `POST /api/discovery/save` masks each per-term failure with
+  `safeErrorMessage`.
+- `tests/apiErrors.test.js` drives the real route handlers with mocked data
+  layers: every formerly leaking route is checked for a masked 503 fallback,
+  validation messages keep their 400 status, and bulk-save item errors are
+  checked individually.
+- Verified: 160 tests with the server down / 177 with the dev server up,
+  e2e 35/35, lint clean, production build compiles.

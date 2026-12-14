@@ -1,14 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   GEO_TARGETS,
+  GOOGLE_ADS_API_VERSION,
   LANGUAGE_CONSTANTS,
   adsCredentials,
+  describeGoogleAdsError,
+  fetchHistoricalMetrics,
   normalizeCustomerId,
   parseHistoricalMetrics,
 } from "../lib/providers/googleAds";
 import { MARKETS } from "../lib/markets";
 import { LANGUAGES } from "../lib/languages";
-import { METRICS_TTL_MS, metricIsFresh, summarizeTermMetrics, validateMetricsRequest } from "../lib/metrics";
+import { resetProviderBudgets } from "../lib/providerBudget";
+import { METRICS_NOTICE, METRICS_TTL_MS, metricIsFresh, summarizeTermMetrics, validateMetricsRequest } from "../lib/metrics";
 
 describe("google ads constant mappings", () => {
   it("maps every supported market to a geo target constant", () => {
@@ -110,12 +114,14 @@ describe("summarizeTermMetrics", () => {
       { metricKind: "bid_low", source: "verified", value: 0.5, capturedAt: "2026-11-09" },
       { metricKind: "bid_high", source: "verified", value: 1.75, capturedAt: "2026-11-09" },
       { metricKind: "interest_index", source: "third_party", value: 61, capturedAt: "2026-11-10" },
+      { metricKind: "keyword_difficulty", source: "third_party", value: 47, capturedAt: "2026-11-10" },
     ]);
     expect(summary.searchVolume.value).toBe(45000);
     expect(summary.searchVolume.source).toBe("verified");
     expect(summary.monthlySearchVolumes).toEqual([{ month: "MARCH", searches: 42000 }]);
     expect(summary.competition.value).toBe("MEDIUM");
     expect(summary.interestIndex.value).toBe(61);
+    expect(summary.keywordDifficulty.value).toBe(47);
   });
 
   it("leaves fields empty when nothing was captured", () => {
@@ -132,5 +138,78 @@ describe("validateMetricsRequest", () => {
     expect(validateMetricsRequest({ terms: ["x"], country: "PK", language: "zz" }).error).toMatch(/language/i);
     const ok = validateMetricsRequest({ terms: ["  BEST   Shoes  ", "x".repeat(130)], country: "PK", language: "en" });
     expect(ok.terms).toEqual(["best shoes"]);
+  });
+});
+
+describe("metrics honesty notice", () => {
+  it("describes the labelled estimate instead of denying that estimates exist", () => {
+    expect(METRICS_NOTICE).not.toMatch(/never generates search-volume estimates/i);
+    expect(METRICS_NOTICE).toMatch(/very-low-confidence estimate/i);
+    expect(METRICS_NOTICE).toMatch(/never presented as verified search volume/i);
+  });
+});
+
+describe("google ads API version", () => {
+  it("turns common Google Ads permission errors into actionable messages", () => {
+    const failure = (code) => ({
+      error: { details: [{ errors: [{ errorCode: { authorizationError: code } }] }] },
+    });
+    expect(describeGoogleAdsError(403, failure("DEVELOPER_TOKEN_NOT_APPROVED"))).toMatch(/Basic or Standard access/);
+    expect(describeGoogleAdsError(403, failure("USER_PERMISSION_DENIED"))).toMatch(/LOGIN_CUSTOMER_ID/);
+    expect(describeGoogleAdsError(403, {})).toBe("auth_failed");
+  });
+
+  it("calls a supported API version with the v26 keyword payload", async () => {
+    const originalFetch = global.fetch;
+    const calls = [];
+    global.fetch = vi.fn(async (url, init) => {
+      const href = String(url);
+      calls.push({ url: href, init });
+      if (href.includes("oauth2.googleapis.com/token")) {
+        return new Response(JSON.stringify({ access_token: "test-token" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        results: [{
+          text: "cars",
+          keywordMetrics: {
+            avgMonthlySearches: "1000",
+            competition: "MEDIUM",
+            competitionIndex: "50",
+            lowTopOfPageBidMicros: "1000000",
+            highTopOfPageBidMicros: "2000000",
+            monthlySearchVolumes: [],
+          },
+        }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    try {
+      resetProviderBudgets();
+      const result = await fetchHistoricalMetrics({
+        terms: ["car", "cars"],
+        country: "US",
+        language: "en",
+        env: {
+          GOOGLE_ADS_CUSTOMER_ID: "123-456-7890",
+          GOOGLE_ADS_CLIENT_ID: "client-id",
+          GOOGLE_ADS_CLIENT_SECRET: "client-secret",
+          GOOGLE_ADS_REFRESH_TOKEN: "refresh-token",
+        },
+      });
+      expect(result.ok).toBe(true);
+      expect(GOOGLE_ADS_API_VERSION).toBe("v26");
+      const adsCall = calls.find((call) => call.url.includes("googleads.googleapis.com"));
+      expect(adsCall.url).toContain(`/v26/customers/1234567890:generateKeywordHistoricalMetrics`);
+      const payload = JSON.parse(adsCall.init.body);
+      expect(payload.keywords).toEqual(["car", "cars"]);
+      expect(payload.keywordPlanNetwork).toBe("GOOGLE_SEARCH");
+      expect(payload.keywordSeed).toBeUndefined();
+      expect(payload.pageSize).toBeUndefined();
+    } finally {
+      global.fetch = originalFetch;
+      resetProviderBudgets();
+    }
   });
 });

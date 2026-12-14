@@ -15,7 +15,7 @@ function SourceChip({ source }) {
     user_supplied: "bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200",
   };
   return (
-    <span className={`rounded-full px-2 py-1 text-xs font-medium ${tones[source] || "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>
+    <span className={`rounded-full px-2 py-1 text-xs font-medium ${tones[source] || "bg-slate-100 text-slate-700 dark:bg-midnight-800 dark:text-slate-300"}`}>
       {labelSerpSource(source)}
     </span>
   );
@@ -30,6 +30,7 @@ export default function SerpPage() {
   const [history, setHistory] = useState(null);
   const [analysis, setAnalysis] = useState(null);
   const [notice, setNotice] = useState("");
+  const [noticeTone, setNoticeTone] = useState("info");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -62,6 +63,7 @@ export default function SerpPage() {
     setLoading(true);
     setError("");
     setNotice("");
+    setNoticeTone("info");
     setAnalysis(null);
     try {
       const response = await fetch("/api/serp", {
@@ -72,6 +74,7 @@ export default function SerpPage() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Lookup failed");
       setNotice(body.notice || "");
+      setNoticeTone(body.error ? "error" : "info");
       await loadHistory();
     } catch (err) {
       setError(err.message);
@@ -85,6 +88,7 @@ export default function SerpPage() {
     setLoading(true);
     setError("");
     setNotice("");
+    setNoticeTone("info");
     setAnalysis(null);
     try {
       const response = await fetch("/api/serp/import", {
@@ -124,6 +128,30 @@ export default function SerpPage() {
     }
   }
 
+  async function clearHistory() {
+    if (!history) return;
+    if (!window.confirm(`Clear the SERP history for "${history.keyword.term}"? The keyword stays saved, but all snapshots are removed.`)) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/keywords/history", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term: history.keyword.term, country: history.keyword.country, language: history.keyword.language }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not clear history");
+      setHistory(null);
+      setAnalysis(null);
+      setNotice(`Cleared history for "${body.term || history.keyword.term}".`);
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     loadStatus();
   }, []);
@@ -141,7 +169,10 @@ export default function SerpPage() {
         <Card title="Live SERP provider">
           {status ? (
             status.externalProvider.configured ? (
-              <p className="text-sm text-emerald-600 dark:text-emerald-400">Configured. Live lookups create new snapshots.</p>
+              <div className="text-sm text-emerald-600 dark:text-emerald-400">
+                <p>Configured. Live lookups create new snapshots.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{status.externalProvider.label}</p>
+              </div>
             ) : (
               <div className="text-sm text-slate-500 dark:text-slate-400">
                 <p>Not configured. Missing env vars:</p>
@@ -150,6 +181,7 @@ export default function SerpPage() {
                     <li key={envVar}>{envVar}</li>
                   ))}
                 </ul>
+                <p className="mt-2 text-xs">Tip: DataForSEO needs DATAFORSEO_LOGIN + DATAFORSEO_PASSWORD (or DATAFORSEO_API_KEY).</p>
               </div>
             )
           ) : (
@@ -181,7 +213,7 @@ export default function SerpPage() {
         </Card>
       </section>
 
-      <form onSubmit={runLookup} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-[1fr_auto_auto]">
+      <form onSubmit={runLookup} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-midnight-700 dark:bg-midnight-900 sm:grid-cols-[1fr_auto_auto]">
         <TextField label="Keyword" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="e.g. best running shoes" />
         <SelectField label="Market" value={country} onChange={(event) => setCountry(event.target.value)} options={COUNTRY_OPTIONS} />
         <div className="flex items-end gap-3">
@@ -193,7 +225,7 @@ export default function SerpPage() {
         </div>
       </form>
 
-      <form onSubmit={runImport} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <form onSubmit={runImport} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-midnight-700 dark:bg-midnight-900">
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Import ranking URLs (user-supplied data)</label>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           One per line. Optional position and title: <code className="font-mono">1. https://example.com/page | Example Title</code>. Max 50 rows per snapshot.
@@ -202,7 +234,7 @@ export default function SerpPage() {
           value={importText}
           onChange={(event) => setImportText(event.target.value)}
           rows={4}
-          className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-800"
+          className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-midnight-700 dark:bg-midnight-800"
           placeholder={"1. https://example.com/best-shoes | Best Running Shoes\n2. https://runnerworld.example.com/guide | Top Running Shoes"}
         />
         <div className="mt-3">
@@ -212,7 +244,7 @@ export default function SerpPage() {
 
       {loading ? <Loading label="Working…" /> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
-      {notice ? <Alert tone="info">{notice}</Alert> : null}
+      {notice ? <Alert tone={noticeTone}>{notice}</Alert> : null}
 
       {history ? (
         <Card title={`History for “${history.keyword.term}” (${history.snapshotCount} snapshot${history.snapshotCount === 1 ? "" : "s"})`}>
@@ -221,7 +253,7 @@ export default function SerpPage() {
           ) : (
             <div className="space-y-4">
               {history.changes ? (
-                <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+                <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-midnight-700">
                   <p className="font-medium">Changes between snapshots</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {new Date(history.changes.from).toLocaleString()} → {new Date(history.changes.to).toLocaleString()}
@@ -276,13 +308,14 @@ export default function SerpPage() {
                 </div>
               ) : null}
 
-              <div>
+              <div className="flex flex-wrap gap-2">
                 <Button onClick={runAnalysis} disabled={loading || history.snapshotCount === 0}>Analyze top-ranking pages</Button>
+                <Button variant="secondary" onClick={clearHistory} disabled={loading}>Clear this keyword&apos;s history</Button>
               </div>
               {analysis?.analyzed ? (
                 <div className="space-y-2">
                   {analysis.pages.map((page) => (
-                    <div key={page.rank} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+                    <div key={page.rank} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-midnight-700">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold">#{page.rank}</span>
                         <span className="font-medium">{page.domain}</span>

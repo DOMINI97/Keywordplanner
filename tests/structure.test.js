@@ -8,8 +8,9 @@ import { normalizeTerm } from "../lib/keywords";
 describe("navigation", () => {
   it("covers every required module with unique hrefs and labels", () => {
     const required = [
-      "/",
+      "/overview",
       "/explorer",
+      "/research",
       "/suggestions",
       "/trends",
       "/difficulty",

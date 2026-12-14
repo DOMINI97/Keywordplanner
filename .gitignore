@@ -4,3 +4,10 @@ node_modules
 .env.local
 .pgdata
 coverage
+
+# Python Trends microservice
+python-trends/.env
+python-trends/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

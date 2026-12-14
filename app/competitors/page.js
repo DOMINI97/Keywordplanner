@@ -160,7 +160,7 @@ export default function CompetitorsPage() {
               {positionSeries.series.slice(0, 90).map((point) => (
                 <span
                   key={point.date}
-                  className="rounded-md bg-slate-50 px-2 py-1 text-xs dark:bg-slate-800"
+                  className="rounded-md bg-slate-50 px-2 py-1 text-xs dark:bg-midnight-800"
                   title={`${point.date}: position ${point.position}`}
                 >
                   {point.date.slice(5)}: {point.position.toFixed(1)}
