@@ -12,6 +12,9 @@
 - **Honesty rules enforced**: relative Trends interest is never presented as volume; Free mode volume is a labelled very-low-confidence estimate or `null`; Ads competition stays separate from the internal SEO difficulty estimate; missing backlinks/authority/CPC/rankings are never invented.
 - Ollama and Gemini provider budgets, `research` and `ai_settings` rate-limit buckets, `.env.example`/README/DEVELOPMENT_STATUS documentation, and 26 new unit tests (`tests/ai.test.js`, `tests/research.test.js`).
 
+### Fixed
+- Local Ollama thinking models (e.g. `qwen3:4b`) now have reasoning disabled by default for structured JSON tasks (`OLLAMA_THINK=false`), detected through `/api/show` capabilities and cached per model. Without this, Qwen3 spent over the 60 s request timeout reasoning and every local AI run fell back to internal rules. Live run with `best coffee grinder for espresso` completed in ~50 s (background API) / ~23 s (UI) with AI-generated keywords, intents and clusters recorded against `ollama` / `qwen3:4b`. Six new tests in `tests/ollama.test.js`.
+
 ### Verified
 - Full suite: **264 tests passed** (24 files, including 24 integration tests), ESLint clean, production build succeeds. Migration applied and Prisma client regenerated.
 

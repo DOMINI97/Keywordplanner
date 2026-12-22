@@ -25,7 +25,7 @@ All provider credentials are optional; features degrade honestly when absent. Ne
 | `SERP_EXTERNAL_ENDPOINT`, `SERP_EXTERNAL_API_KEY` | External SERP provider | Live full-SERP lookups (paid, your own subscription) |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` (or `DATAFORSEO_API_KEY`) | DataForSEO | Live Google SERPs, third-party search volume/competition/CPC, monthly history and Labs keyword difficulty |
 | `TRENDS_API_URL`, `TRENDS_API_KEY` | Python Trends service | Server-only URL + shared key for `python-trends` (never exposed to the browser) |
-| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS` | Ollama (local AI) | Local LLM endpoint and default model for AI keyword suggestions |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS`, `OLLAMA_THINK` | Ollama (local AI) | Local LLM endpoint, default model, timeout and whether thinking stays enabled (default `false` for fast structured JSON) |
 | `GEMINI_API_KEY` (or `GOOGLE_GENERATIVE_AI_API_KEY`), `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS` | Google Gemini (cloud AI) | Cloud LLM for AI keyword suggestions; the key stays server-side |
 | `AI_PROVIDER_MODE`, `AI_DEFAULT_PROVIDER`, `AI_FALLBACK`, `AI_CACHE_TTL_MS` | Hybrid research | Server defaults for provider selection, fallback, and AI response cache |
 | `RESEARCH_MAX_KEYWORDS`, `RESEARCH_GOOGLE_ADS_TERMS`, `RESEARCH_CACHE_TTL_MS` | Hybrid research | Per-run limits and research-result cache lifetime |

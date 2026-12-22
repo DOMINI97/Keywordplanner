@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { analyzeTrendSeries, analyzeMonthlyVolumeTrend } from "../lib/keyword-research/trend-analysis";
 import { scoreSeoCompetition } from "../lib/keyword-research/competition-score";
-import { runResearch } from "../lib/keyword-research/orchestrator";
+import { runResearch, validateResearchInput } from "../lib/keyword-research/orchestrator";
 
 function series(values, start = Date.UTC(2025, 0, 1)) {
   return values.map((value, index) => ({
@@ -181,6 +181,26 @@ describe("SEO competition scoring", () => {
     expect(result.score).toBeLessThanOrEqual(100);
     expect(result.note).toMatch(/backlink/i);
     expect(result.isEstimate).toBe(true);
+  });
+});
+
+describe("hybrid research input validation", () => {
+  it("accepts explicit null AI fields from the browser payload", () => {
+    const result = validateResearchInput({
+      term: "espresso machine",
+      country: "US",
+      language: "en",
+      mode: "free_ai",
+      aiMode: "auto",
+      aiProvider: null,
+    });
+    expect(result.aiMode).toBe("auto");
+    expect(result.aiProvider).toBeNull();
+  });
+
+  it("still rejects an unsupported provider or mode", () => {
+    expect(() => validateResearchInput({ term: "espresso machine", aiProvider: "openai" })).toThrow(/provider/i);
+    expect(() => validateResearchInput({ term: "espresso machine", aiMode: "offline" })).toThrow(/mode/i);
   });
 });
 
